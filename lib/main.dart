@@ -1,75 +1,99 @@
+
 import 'package:flutter/material.dart';
+import 'package:senova_front/screens/authentications/login_screen.dart';
+import 'package:senova_front/screens/home_screen/home_screen.dart';
+import 'package:senova_front/services/auth_service.dart';
 
 void main() {
-  runApp(const MyApp());
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const SenovaApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class SenovaApp extends StatelessWidget {
+  const SenovaApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'SENOVA',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF5426A8),
+        ),
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const LoginScreen(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+class AuthGate extends StatefulWidget {
+  const AuthGate({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<AuthGate> createState() => _AuthGateState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _AuthGateState extends State<AuthGate> {
+  late Future<bool> loginFuture;
 
-  void _incrementCounter() {
-    setState(() {
-  
-      _counter++;
-    });
+  @override
+  void initState() {
+    super.initState();
+    loginFuture = AuthService.isLoggedIn();
   }
 
   @override
   Widget build(BuildContext context) {
-
-    return Scaffold(
-      appBar: AppBar(
-      
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-        
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+    return FutureBuilder<bool>(
+      future: loginFuture,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
+          );
+        }
+
+        if (snapshot.hasError) {
+          return Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    loginFuture = AuthService.isLoggedIn();
+                  });
+                },
+                child: const Text('Retry login check'),
+              ),
+            ),
+          );
+        }
+
+        if (snapshot.data == true) {
+          return FutureBuilder<String>(
+            future: AuthService.getUsername(),
+            builder: (context, userSnapshot) {
+              if (userSnapshot.connectionState ==
+                  ConnectionState.waiting) {
+                return const Scaffold(
+                  body: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                );
+              }
+
+              return HomeScreen(
+                username: userSnapshot.data ?? 'User',
+              );
+            },
+          );
+        }
+
+        return const LoginScreen();
+      },
     );
   }
 }
