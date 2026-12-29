@@ -70,46 +70,8 @@ class WelcomeScreen extends StatelessWidget {
 
                       const SizedBox(height: 20),
 
-                      // WELCOME TITLE
                       const Text(
-                        'Welcome to\nSENOVA',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 42,
-                          height: 1.05,
-                          fontWeight: FontWeight.w900,
-                          color: senovaDark,
-                        ),
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      Container(
-                        width: 145,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: senovaPurple,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                      ),
-
-                      const SizedBox(height: 22),
-
-                      const Text(
-                        'Find Your Meaningful Connection',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: senovaDark,
-                        ),
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      const Text(
-                        'Meet interesting people, build genuine '
-                        'connections and discover something special.',
+                        'Meet interesting people, and discover something special.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 16,

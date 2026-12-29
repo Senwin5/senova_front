@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:senova_front/services/auth_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -37,22 +38,33 @@ class _SplashScreenState extends State<SplashScreen>
 
     if (!mounted) return;
 
-    bool completedOnboarding = false;
+    final prefs = await SharedPreferences.getInstance();
 
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      completedOnboarding =
-          prefs.getBool('senova_onboarding_completed') ?? false;
-    } catch (_) {
-      completedOnboarding = false;
-    }
+    final completedOnboarding =
+        prefs.getBool('senova_onboarding_completed') ?? false;
 
     if (!mounted) return;
 
-    Navigator.pushReplacementNamed(
-      context,
-      completedOnboarding ? '/welcome' : '/onboarding',
-    );
+    if (!completedOnboarding) {
+      Navigator.pushReplacementNamed(context, '/onboarding');
+      return;
+    }
+
+    try {
+      final isLoggedIn = await AuthService.isLoggedIn();
+
+      if (!mounted) return;
+
+      Navigator.pushReplacementNamed(
+        context,
+        isLoggedIn ? '/auth' : '/welcome',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      // Let AuthGate handle the authentication check and any error.
+      Navigator.pushReplacementNamed(context, '/auth');
+    }
   }
 
   @override

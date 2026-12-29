@@ -1,7 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:senova_front/screens/home_screen/home_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
 
 import 'register_screen.dart';
@@ -29,36 +28,34 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+    );
+  }
+
   Future<void> _login() async {
-    if (_googleLoading || _loading) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _loading = true);
 
     try {
-      final result = await AuthService.login(
+      await AuthService.login(
         email: _email.text.trim(),
         password: _password.text,
       );
 
-      final user = result is Map && result['user'] is Map
-          ? result['user'] as Map
-          : {};
-
-      final username = (user['username'] ?? _email.text.trim().split('@').first)
-          .toString();
-
       if (!mounted) return;
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen(username: username)),
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
     } catch (e) {
-      _message(e.toString().replaceFirst('Exception: ', ''));
+      if (!mounted) return;
+
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -74,25 +71,15 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _googleLoading = true);
 
     try {
-      final result = await AuthService.loginWithGoogle();
-
-      final user = result is Map && result['user'] is Map
-          ? result['user'] as Map
-          : {};
-
-      final username = (user['username'] ?? 'User').toString();
+      await AuthService.loginWithGoogle();
 
       if (!mounted) return;
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen(username: username)),
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
     } catch (e) {
       if (!mounted) return;
 
-      _message(e.toString().replaceFirst('Exception: ', ''));
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) {
         setState(() => _googleLoading = false);

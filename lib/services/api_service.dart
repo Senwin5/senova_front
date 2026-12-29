@@ -3,17 +3,15 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import 'auth_service.dart';
+
 class ApiService {
-  // Railway production backend
   static const String baseUrl = 'https://senova-production.up.railway.app';
 
   static const Duration timeoutDuration = Duration(seconds: 30);
 
-  // Decode API response safely.
   static dynamic _decodeResponse(String body) {
-    if (body.isEmpty) {
-      return {};
-    }
+    if (body.isEmpty) return {};
 
     try {
       return jsonDecode(body);
@@ -22,7 +20,6 @@ class ApiService {
     }
   }
 
-  // Extract readable error messages.
   static String _errorMessage(dynamic result) {
     if (result is Map) {
       final message = result['message'] ?? result['detail'] ?? result['error'];
@@ -31,40 +28,56 @@ class ApiService {
         return message is List ? message.join(', ') : message.toString();
       }
 
-      final errors = result.entries
+      return result.entries
           .map((entry) {
             final value = entry.value;
-
-            if (value is List) {
-              return '${entry.key}: ${value.join(', ')}';
-            }
-
             return '${entry.key}: $value';
           })
           .join('\n');
-
-      return errors.isEmpty ? 'Something went wrong.' : errors;
     }
 
     return result.toString();
   }
 
-  // POST request.
+  // Automatically attach saved JWT token.
+  static Future<Map<String, String>> _headers({
+    bool authenticated = true,
+  }) async {
+    final headers = <String, String>{
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    };
+
+    if (authenticated) {
+      final token = await AuthService.getAccessToken();
+
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+    }
+
+    return headers;
+  }
+
   static Future<dynamic> post(
     String endpoint,
     Map<String, dynamic> data, {
     String? token,
+    bool authenticated = false,
   }) async {
     try {
+      final headers = await _headers(
+        authenticated: authenticated || (token != null && token.isNotEmpty),
+      );
+
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
       final response = await http
           .post(
             Uri.parse('$baseUrl$endpoint'),
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json',
-              if (token != null && token.isNotEmpty)
-                'Authorization': 'Bearer $token',
-            },
+            headers: headers,
             body: jsonEncode(data),
           )
           .timeout(timeoutDuration);
@@ -83,23 +96,23 @@ class ApiService {
       throw Exception('Request timed out. Check your internet connection.');
     } on http.ClientException catch (e) {
       throw Exception('Network error: ${e.message}');
-    } catch (e) {
-      rethrow;
     }
   }
 
-  // GET request.
-  static Future<dynamic> get(String endpoint, {String? token}) async {
+  static Future<dynamic> get(
+    String endpoint, {
+    String? token,
+    bool authenticated = true,
+  }) async {
     try {
+      final headers = await _headers(authenticated: authenticated);
+
+      if (token != null && token.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $token';
+      }
+
       final response = await http
-          .get(
-            Uri.parse('$baseUrl$endpoint'),
-            headers: {
-              'Accept': 'application/json',
-              if (token != null && token.isNotEmpty)
-                'Authorization': 'Bearer $token',
-            },
-          )
+          .get(Uri.parse('$baseUrl$endpoint'), headers: headers)
           .timeout(timeoutDuration);
 
       final result = _decodeResponse(response.body);
@@ -116,8 +129,6 @@ class ApiService {
       throw Exception('Request timed out. Check your internet connection.');
     } on http.ClientException catch (e) {
       throw Exception('Network error: ${e.message}');
-    } catch (e) {
-      rethrow;
     }
   }
 }

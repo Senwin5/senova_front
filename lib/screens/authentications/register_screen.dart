@@ -2,7 +2,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:senova_front/services/auth_service.dart';
-import 'package:senova_front/screens/home_screen/home_screen.dart';
 
 import 'otp_screen.dart';
 import 'login_screen.dart';
@@ -72,21 +71,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _googleLoading = true);
 
     try {
-      final result = await AuthService.loginWithGoogle();
-
-      final user = result is Map && result['user'] is Map
-          ? result['user'] as Map
-          : {};
-
-      final username = (user['username'] ?? 'User').toString();
+      await AuthService.loginWithGoogle();
 
       if (!mounted) return;
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen(username: username)),
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
     } catch (e) {
       if (!mounted) return;
 
