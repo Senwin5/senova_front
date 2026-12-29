@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "402298229747",
+    "project_id": "senova-29fac",
+    "storage_bucket": "senova-29fac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:402298229747:android:40888d4218e0859f7e3886",
+        "android_client_info": {
+          "package_name": "com.senova.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "402298229747-2l2rv76r4fh4dbuprgq1gioku6k7s1t1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.senova.app",
+            "certificate_hash": "c6a5a310621e1453a7841eb4daa7863d739ff544"
+          }
+        },
+        {
+          "client_id": "402298229747-mimt71iiirbdba2cgn37f4lktpdjmttg.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCiXOQ2R6P3Ho9LanzS6HMkn230RgBPWIA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "402298229747-mimt71iiirbdba2cgn37f4lktpdjmttg.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,6 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage();
@@ -100,6 +102,100 @@ class AuthService {
   static Future<String?> getAccessToken() async {
     return await _storage.read(key: _accessKey);
   }
+
+
+    // GOOGLE LOGIN
+  static Future<dynamic> loginWithGoogle() async {
+    try {
+      // Open Google account selection
+      final GoogleSignInAccount googleUser =
+          await GoogleSignIn.instance.authenticate();
+
+      // Get Google authentication details
+      final GoogleSignInAuthentication googleAuth =
+          googleUser.authentication;
+
+      final String? idToken = googleAuth.idToken;
+
+      if (idToken == null || idToken.isEmpty) {
+        throw Exception('Google authentication token was not received.');
+      }
+
+      // Authenticate with Firebase
+      final OAuthCredential credential =
+          GoogleAuthProvider.credential(
+        idToken: idToken,
+      );
+
+      final UserCredential firebaseResult =
+          await FirebaseAuth.instance.signInWithCredential(credential);
+
+      final User? firebaseUser = firebaseResult.user;
+
+      if (firebaseUser == null) {
+        throw Exception('Unable to authenticate with Firebase.');
+      }
+
+      // Get Firebase ID token for Django
+      final String? firebaseIdToken =
+          await firebaseUser.getIdToken();
+
+      if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
+        throw Exception('Unable to obtain Firebase ID token.');
+      }
+
+      // Send Firebase token to existing Django endpoint
+      final response = await ApiService.post(
+        '/api/accounts/google-login/',
+        {
+          'id_token': firebaseIdToken,
+        },
+      );
+
+      if (response is! Map) {
+        throw Exception('Unexpected Google login response.');
+      }
+
+      final tokenData =
+          response['tokens'] is Map ? response['tokens'] : response;
+
+      final accessToken = tokenData['access'];
+      final refreshToken = tokenData['refresh'];
+
+      if (accessToken is! String || refreshToken is! String) {
+        throw Exception('Login tokens were not found.');
+      }
+
+      final userData = response['user'];
+
+      final username = userData is Map
+          ? userData['username']?.toString()
+          : response['username']?.toString();
+
+      // Store SENOVA authentication tokens
+      await _storage.write(
+        key: _accessKey,
+        value: accessToken,
+      );
+
+      await _storage.write(
+        key: _refreshKey,
+        value: refreshToken,
+      );
+
+      if (username != null && username.isNotEmpty) {
+        await _storage.write(
+          key: _usernameKey,
+          value: username,
+        );
+      }
+
+      return response;
+    } on FirebaseAuthException catch (e) {
+      throw Exception(e.message ?? 'Firebase authentication failed.');
+    }
+  }
+  
 
   // GET REFRESH TOKEN
   static Future<String?> getRefreshToken() async {

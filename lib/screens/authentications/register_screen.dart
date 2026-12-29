@@ -1,7 +1,15 @@
+// ignore_for_file: deprecated_member_use
+
 import 'package:flutter/material.dart';
 import 'package:senova_front/services/auth_service.dart';
+import 'package:senova_front/screens/home_screen/home_screen.dart';
+
 import 'otp_screen.dart';
 import 'login_screen.dart';
+
+const Color senovaPurple = Color(0xFF5420A8);
+const Color senovaDark = Color(0xFF240052);
+const Color senovaLight = Color(0xFFF6F1FC);
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -16,9 +24,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirmPassword = TextEditingController();
+
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _loading = false;
+  bool _googleLoading = false;
 
   @override
   void dispose() {
@@ -29,14 +39,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  String? _required(String? value, String label) {
-    if (value == null || value.trim().isEmpty) return '$label is required';
-    return null;
-  }
-
   Future<void> _register() async {
+    if (_loading || _googleLoading) return;
     if (!_formKey.currentState!.validate()) return;
+
     setState(() => _loading = true);
+
     try {
       await AuthService.register(
         username: _username.text.trim(),
@@ -44,17 +52,49 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _password.text,
         passwordConfirmation: _confirmPassword.text,
       );
+
       if (!mounted) return;
+
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (_) => OtpScreen(email: _email.text.trim()),
-        ),
+        MaterialPageRoute(builder: (_) => OtpScreen(email: _email.text.trim())),
       );
     } catch (e) {
       _showMessage(e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _googleRegister() async {
+    if (_loading || _googleLoading) return;
+
+    setState(() => _googleLoading = true);
+
+    try {
+      final result = await AuthService.loginWithGoogle();
+
+      final user = result is Map && result['user'] is Map
+          ? result['user'] as Map
+          : {};
+
+      final username = (user['username'] ?? 'User').toString();
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => HomeScreen(username: username)),
+        (_) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _googleLoading = false);
+      }
     }
   }
 
@@ -64,191 +104,522 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  String? _validateUsername(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Username is required';
+    }
+    return null;
+  }
+
+  String? _validateEmail(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Email is required';
+    }
+
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value.trim())) {
+      return 'Enter a valid email address';
+    }
+
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: senovaLight,
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Form(
-                key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            children: [
+              // PURPLE HEADER
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(26, 20, 26, 38),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color(0xFF240052),
+                      Color(0xFF5420A8),
+                      Color(0xFF7136CC),
+                    ],
+                  ),
+                  borderRadius: BorderRadius.vertical(
+                    bottom: Radius.circular(36),
+                  ),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _BrandHeader(subtitle: 'Create your SENOVA account'),
+                    Row(
+                      children: [
+                        _logo(),
+                        const SizedBox(width: 12),
+                        const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'SENOVA',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 2,
+                              ),
+                            ),
+                            Text(
+                              'Connect. Chat. Call. Earn.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 32),
                     const Text(
-                      'Create account',
-                      style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: Color(0xFF241B35)),
+                      'Join the SENOVA community',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 25,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'Join SENOVA. It only takes a moment to get started.',
-                      style: TextStyle(color: Color(0xFF777181), height: 1.5),
-                    ),
-                    const SizedBox(height: 26),
-                    _Field(
-                      controller: _username,
-                      label: 'Username',
-                      hint: 'Choose a username',
-                      icon: Icons.person_outline,
-                      validator: (v) => _required(v, 'Username'),
-                    ),
-                    const SizedBox(height: 15),
-                    _Field(
-                      controller: _email,
-                      label: 'Email address',
-                      hint: 'you@example.com',
-                      icon: Icons.email_outlined,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return 'Email is required';
-                        if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v.trim())) return 'Enter a valid email';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 15),
-            
-                    const SizedBox(height: 15),
-                    _Field(
-                      controller: _password,
-                      label: 'Password',
-                      hint: 'Create a strong password',
-                      icon: Icons.lock_outline,
-                      obscure: _obscurePassword,
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
-                        icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                      'Create your account and start meeting amazing people.',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        height: 1.5,
+                        fontSize: 13,
                       ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Password is required';
-                        if (v.length < 8) return 'Use at least 8 characters';
-                        return null;
-                      },
                     ),
-                    const SizedBox(height: 15),
-                    _Field(
-                      controller: _confirmPassword,
-                      label: 'Confirm password',
-                      hint: 'Enter your password again',
-                      icon: Icons.lock_reset_outlined,
-                      obscure: _obscureConfirm,
-                      suffix: IconButton(
-                        onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
-                        icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) return 'Please confirm your password';
-                        if (v != _password.text) return 'Passwords do not match';
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton(
-                      onPressed: _loading ? null : _register,
-                      child: _loading
-                          ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                          : const Text('Create account'),
-                    ),
-                    const SizedBox(height: 20),
-                    Center(
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          const Text("Already have an account? ", style: TextStyle(color: Color(0xFF777181))),
-                          TextButton(
-                            onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen())),
-                            child: const Text('Sign in', style: TextStyle(fontWeight: FontWeight.w700)),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(height: 22),
+                    Row(
+                      children: [
+                        _stepIndicator('01', 'Create account', true),
+                        const SizedBox(width: 10),
+                        _stepLine(),
+                        const SizedBox(width: 10),
+                        _stepIndicator('02', 'Verify email', false),
+                      ],
                     ),
                   ],
                 ),
               ),
-            ),
+
+              // REGISTRATION FORM
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 28, 22, 30),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Create Account',
+                        style: TextStyle(
+                          fontSize: 23,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF241B35),
+                        ),
+                      ),
+                      const SizedBox(height: 7),
+                      const Text(
+                        'Enter your details to get started.',
+                        style: TextStyle(
+                          color: Color(0xFF88818F),
+                          fontSize: 13,
+                        ),
+                      ),
+                      const SizedBox(height: 25),
+
+                      _fieldLabel('Username'),
+                      const SizedBox(height: 8),
+                      _input(
+                        controller: _username,
+                        hint: 'Choose a username',
+                        icon: Icons.person_outline_rounded,
+                        validator: _validateUsername,
+                      ),
+
+                      const SizedBox(height: 19),
+
+                      _fieldLabel('Email address'),
+                      const SizedBox(height: 8),
+                      _input(
+                        controller: _email,
+                        hint: 'you@example.com',
+                        icon: Icons.email_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        validator: _validateEmail,
+                      ),
+
+                      const SizedBox(height: 19),
+
+                      _fieldLabel('Password'),
+                      const SizedBox(height: 8),
+                      _input(
+                        controller: _password,
+                        hint: 'Create a strong password',
+                        icon: Icons.lock_outline_rounded,
+                        obscure: _obscurePassword,
+                        suffix: IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return 'Password is required';
+                          }
+                          if (v.length < 8) {
+                            return 'Use at least 8 characters';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 19),
+
+                      _fieldLabel('Confirm password'),
+                      const SizedBox(height: 8),
+                      _input(
+                        controller: _confirmPassword,
+                        hint: 'Enter password again',
+                        icon: Icons.lock_reset_rounded,
+                        obscure: _obscureConfirm,
+                        suffix: IconButton(
+                          onPressed: () {
+                            setState(() {
+                              _obscureConfirm = !_obscureConfirm;
+                            });
+                          },
+                          icon: Icon(
+                            _obscureConfirm
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return 'Please confirm your password';
+                          }
+                          if (v != _password.text) {
+                            return 'Passwords do not match';
+                          }
+                          return null;
+                        },
+                      ),
+
+                      const SizedBox(height: 28),
+
+                      _primaryButton(
+                        text: 'Create Account',
+                        loading: _loading || _googleLoading,
+                        onPressed: _register,
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      Center(
+                        child: Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              'Already have an account?',
+                              style: TextStyle(
+                                color: Color(0xFF777181),
+                                fontSize: 13,
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => const LoginScreen(),
+                                  ),
+                                );
+                              },
+                              child: const Text(
+                                'Sign in',
+                                style: TextStyle(
+                                  color: senovaPurple,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      const SizedBox(height: 18),
+
+                      // DIVIDER
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Divider(color: Color(0xFFE5DDEC)),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
+                            child: Text(
+                              'OR SIGN UP WITH',
+                              style: TextStyle(
+                                color: Colors.grey,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 1,
+                              ),
+                            ),
+                          ),
+                          const Expanded(
+                            child: Divider(color: Color(0xFFE5DDEC)),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // GOOGLE SIGN UP BUTTON
+                      SizedBox(
+                        width: double.infinity,
+                        height: 56,
+                        child: OutlinedButton(
+                          onPressed: (_loading || _googleLoading)
+                              ? null
+                              : _googleRegister,
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            foregroundColor: const Color(0xFF241B35),
+                            side: const BorderSide(
+                              color: Color(0xFFE5DDEC),
+                              width: 1.2,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: _googleLoading
+                              ? const SizedBox(
+                                  height: 22,
+                                  width: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: senovaPurple,
+                                  ),
+                                )
+                              : const Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      'G',
+                                      style: TextStyle(
+                                        color: Color(0xFF4285F4),
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    SizedBox(width: 12),
+                                    Text(
+                                      'Continue with Google',
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
+
+                      const SizedBox(height: 22),
+
+                      const Center(
+                        child: Text(
+                          'SECURE  •  SIMPLE  •  SENOVA',
+                          style: TextStyle(
+                            color: Color(0xFFA49BAE),
+                            fontSize: 10,
+                            letterSpacing: 1.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
-}
 
-class _BrandHeader extends StatelessWidget {
-  const _BrandHeader({required this.subtitle});
-  final String subtitle;
+  Widget _logo() {
+    return Container(
+      height: 49,
+      width: 49,
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.16),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: const Icon(
+        Icons.auto_awesome_rounded,
+        color: Colors.white,
+        size: 27,
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _stepIndicator(String number, String label, bool active) {
     return Row(
       children: [
-        Container(
-          height: 52,
-          width: 52,
-          decoration: BoxDecoration(
-            color: const Color(0xFF512DA8),
-            borderRadius: BorderRadius.circular(16),
+        CircleAvatar(
+          radius: 15,
+          backgroundColor: active
+              ? Colors.white
+              : Colors.white.withOpacity(0.15),
+          child: Text(
+            number,
+            style: TextStyle(
+              color: active ? senovaPurple : Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 27),
         ),
-        const SizedBox(width: 13),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('SENOVA', style: TextStyle(fontSize: 19, letterSpacing: 2.2, fontWeight: FontWeight.w900, color: Color(0xFF33204F))),
-            Text(subtitle, style: const TextStyle(fontSize: 12, color: Color(0xFF777181))),
-          ],
+        const SizedBox(width: 7),
+        Text(
+          label,
+          style: TextStyle(
+            color: active ? Colors.white : Colors.white70,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
         ),
-        const Spacer(),
-        Container(width: 8, height: 8, decoration: const BoxDecoration(color: Color(0xFF2EAD72), shape: BoxShape.circle)),
       ],
     );
   }
-}
 
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.controller,
-    required this.label,
-    required this.hint,
-    required this.icon,
-    this.validator,
-    this.keyboardType,
-    this.obscure = false,
-    this.suffix,
-  });
+  Widget _stepLine() {
+    return Expanded(child: Container(height: 1, color: Colors.white30));
+  }
 
-  final TextEditingController controller;
-  final String label;
-  final String hint;
-  final IconData icon;
-  final String? Function(String?)? validator;
-  final TextInputType? keyboardType;
-  final bool obscure;
-  final Widget? suffix;
+  Widget _fieldLabel(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        color: Color(0xFF443A52),
+        fontWeight: FontWeight.w700,
+        fontSize: 13,
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF443A52))),
-        const SizedBox(height: 8),
-        TextFormField(
-          controller: controller,
-          validator: validator,
-          keyboardType: keyboardType,
-          obscureText: obscure,
-          decoration: InputDecoration(
-            hintText: hint,
-            prefixIcon: Icon(icon, color: const Color(0xFF81768F), size: 21),
-            suffixIcon: suffix,
+  Widget _input({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    String? Function(String?)? validator,
+    TextInputType? keyboardType,
+    bool obscure = false,
+    Widget? suffix,
+  }) {
+    return TextFormField(
+      controller: controller,
+      validator: validator,
+      keyboardType: keyboardType,
+      obscureText: obscure,
+      style: const TextStyle(fontSize: 14),
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: Icon(icon, color: senovaPurple, size: 21),
+        suffixIcon: suffix,
+        filled: true,
+        fillColor: Colors.white,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 17,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFE8E0F0)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Color(0xFFE8E0F0)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: senovaPurple, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(15),
+          borderSide: const BorderSide(color: Colors.redAccent),
+        ),
+      ),
+    );
+  }
+
+  Widget _primaryButton({
+    required String text,
+    required bool loading,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: ElevatedButton(
+        onPressed: loading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: senovaPurple,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor: senovaPurple.withOpacity(0.6),
+          elevation: 4,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
           ),
         ),
-      ],
+        child: loading
+            ? const SizedBox(
+                height: 23,
+                width: 23,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    text,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Icon(Icons.arrow_forward_rounded, size: 20),
+                ],
+              ),
+      ),
     );
   }
 }

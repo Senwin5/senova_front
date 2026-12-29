@@ -1,4 +1,4 @@
-package com.example.senova_front
+package com.senova.app
 
 import io.flutter.embedding.android.FlutterActivity
 

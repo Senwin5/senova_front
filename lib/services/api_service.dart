@@ -27,15 +27,23 @@ class ApiService {
     if (result is Map) {
       final message = result['message'] ?? result['detail'] ?? result['error'];
 
-      if (message is List) {
-        return message.join(', ');
-      }
-
       if (message != null) {
-        return message.toString();
+        return message is List ? message.join(', ') : message.toString();
       }
 
-      return result.toString();
+      final errors = result.entries
+          .map((entry) {
+            final value = entry.value;
+
+            if (value is List) {
+              return '${entry.key}: ${value.join(', ')}';
+            }
+
+            return '${entry.key}: $value';
+          })
+          .join('\n');
+
+      return errors.isEmpty ? 'Something went wrong.' : errors;
     }
 
     return result.toString();
