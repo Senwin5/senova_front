@@ -1,8 +1,10 @@
-
 import 'package:flutter/material.dart';
+
 import 'package:senova_front/screens/authentications/login_screen.dart';
 import 'package:senova_front/screens/home_screen/home_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
+import 'package:senova_front/welcome/onboarding_screen.dart';
+import 'package:senova_front/welcome/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,13 +19,25 @@ class SenovaApp extends StatelessWidget {
     return MaterialApp(
       title: 'SENOVA',
       debugShowCheckedModeBanner: false,
+
       theme: ThemeData(
         useMaterial3: true,
+        scaffoldBackgroundColor: const Color(0xFFFCFAFF),
         colorScheme: ColorScheme.fromSeed(
           seedColor: const Color(0xFF5426A8),
+          primary: const Color(0xFF5426A8),
+          secondary: const Color(0xFF9B65E8),
+          surface: const Color(0xFFFCFAFF),
         ),
+        fontFamily: 'Roboto',
       ),
-      home: const LoginScreen(),
+
+      home: const SplashScreen(),
+
+      routes: {
+        '/onboarding': (context) => const OnboardingScreen(),
+        '/auth': (context) => const AuthGate(),
+      },
     );
   }
 }
@@ -52,7 +66,9 @@ class _AuthGateState extends State<AuthGate> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(),
+              child: CircularProgressIndicator(
+                color: Color(0xFF5426A8),
+              ),
             ),
           );
         }
@@ -80,7 +96,9 @@ class _AuthGateState extends State<AuthGate> {
                   ConnectionState.waiting) {
                 return const Scaffold(
                   body: Center(
-                    child: CircularProgressIndicator(),
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF5426A8),
+                    ),
                   ),
                 );
               }
