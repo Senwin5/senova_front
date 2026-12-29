@@ -27,12 +27,7 @@ class _SplashScreenState extends State<SplashScreen>
     _scaleAnimation = Tween<double>(
       begin: 0.94,
       end: 1.06,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOut,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
 
     _openNextScreen();
   }
@@ -56,7 +51,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     Navigator.pushReplacementNamed(
       context,
-      completedOnboarding ? '/auth' : '/onboarding',
+      completedOnboarding ? '/welcome' : '/onboarding',
     );
   }
 
@@ -86,16 +81,8 @@ class _SplashScreenState extends State<SplashScreen>
         child: SafeArea(
           child: Stack(
             children: [
-              Positioned(
-                top: 100,
-                left: -90,
-                child: _glowCircle(220),
-              ),
-              Positioned(
-                bottom: 100,
-                right: -80,
-                child: _glowCircle(200),
-              ),
+              Positioned(top: 100, left: -90, child: _glowCircle(220)),
+              Positioned(bottom: 100, right: -80, child: _glowCircle(200)),
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -114,8 +101,7 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFFB47AFF)
-                                  .withOpacity(0.35),
+                              color: const Color(0xFFB47AFF).withOpacity(0.35),
                               blurRadius: 35,
                               spreadRadius: 5,
                             ),

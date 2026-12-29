@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:senova_front/welcome/welcome_screen.dart';
 import 'package:senova_front/screens/authentications/login_screen.dart';
 import 'package:senova_front/screens/home_screen/home_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
 import 'package:senova_front/welcome/onboarding_screen.dart';
 import 'package:senova_front/welcome/splash_screen.dart';
-
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +42,7 @@ class SenovaApp extends StatelessWidget {
 
       routes: {
         '/onboarding': (context) => const OnboardingScreen(),
+        '/welcome': (context) => const WelcomeScreen(),
         '/auth': (context) => const AuthGate(),
       },
     );
@@ -72,9 +73,7 @@ class _AuthGateState extends State<AuthGate> {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
             body: Center(
-              child: CircularProgressIndicator(
-                color: Color(0xFF5426A8),
-              ),
+              child: CircularProgressIndicator(color: Color(0xFF5426A8)),
             ),
           );
         }
@@ -98,20 +97,15 @@ class _AuthGateState extends State<AuthGate> {
           return FutureBuilder<String>(
             future: AuthService.getUsername(),
             builder: (context, userSnapshot) {
-              if (userSnapshot.connectionState ==
-                  ConnectionState.waiting) {
+              if (userSnapshot.connectionState == ConnectionState.waiting) {
                 return const Scaffold(
                   body: Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFF5426A8),
-                    ),
+                    child: CircularProgressIndicator(color: Color(0xFF5426A8)),
                   ),
                 );
               }
 
-              return HomeScreen(
-                username: userSnapshot.data ?? 'User',
-              );
+              return HomeScreen(username: userSnapshot.data ?? 'User');
             },
           );
         }

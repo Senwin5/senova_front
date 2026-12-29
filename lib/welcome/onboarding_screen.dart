@@ -60,7 +60,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
     if (!mounted) return;
 
-    Navigator.pushReplacementNamed(context, '/auth');
+    Navigator.pushReplacementNamed(context, '/welcome');
   }
 
   Future<void> _skipOnboarding() async {
