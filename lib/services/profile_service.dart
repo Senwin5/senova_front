@@ -30,15 +30,13 @@ class ProfileService {
   static Future<Map<String, dynamic>> patchProfile(
     Map<String, dynamic> data,
   ) async {
-    final response = await http
-        .patch(
-          Uri.parse('${ApiService.baseUrl}$profileEndpoint'),
-          headers: await _authHeaders(),
-          body: jsonEncode(data),
-        )
-        .timeout(ApiService.timeoutDuration);
+    final response = await ApiService.patch(
+      profileEndpoint,
+      data,
+      authenticated: true,
+    );
 
-    return _handleResponse(response);
+    return _asMap(response);
   }
 
   static Future<Map<String, dynamic>> uploadPhoto(
@@ -46,29 +44,45 @@ class ProfileService {
     bool isPrimary = false,
     int position = 0,
   }) async {
-    final token = await AuthService.getAccessToken();
+    Future<http.Response> sendUpload(String token) async {
+      final request = http.MultipartRequest(
+        'POST',
+        Uri.parse('${ApiService.baseUrl}$photoEndpoint'),
+      );
 
-    final request = http.MultipartRequest(
-      'POST',
-      Uri.parse('${ApiService.baseUrl}$photoEndpoint'),
-    );
-
-    request.headers['Accept'] = 'application/json';
-
-    if (token != null && token.isNotEmpty) {
+      request.headers['Accept'] = 'application/json';
       request.headers['Authorization'] = 'Bearer $token';
+
+      request.fields['is_primary'] = isPrimary.toString();
+      request.fields['position'] = position.toString();
+
+      request.files.add(await http.MultipartFile.fromPath('image', image.path));
+
+      final streamedResponse = await request.send().timeout(
+        ApiService.timeoutDuration,
+      );
+
+      return await http.Response.fromStream(streamedResponse);
     }
 
-    request.fields['is_primary'] = isPrimary.toString();
-    request.fields['position'] = position.toString();
+    var token = await AuthService.getAccessToken();
 
-    request.files.add(await http.MultipartFile.fromPath('image', image.path));
+    if (token == null || token.isEmpty) {
+      throw Exception('Please log in again.');
+    }
 
-    final streamedResponse = await request.send().timeout(
-      ApiService.timeoutDuration,
-    );
+    var response = await sendUpload(token);
 
-    final response = await http.Response.fromStream(streamedResponse);
+    if (response.statusCode == 401) {
+      final newToken = await AuthService.refreshAccessToken();
+
+      if (newToken == null) {
+        throw Exception('Your session has expired. Please log in again.');
+      }
+
+      // Retry upload with refreshed token.
+      response = await sendUpload(newToken);
+    }
 
     return _handleResponse(response);
   }
@@ -97,16 +111,6 @@ class ProfileService {
     );
 
     return _asMap(response);
-  }
-
-  static Future<Map<String, String>> _authHeaders() async {
-    final token = await AuthService.getAccessToken();
-
-    return {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-    };
   }
 
   static Map<String, dynamic> _handleResponse(http.Response response) {

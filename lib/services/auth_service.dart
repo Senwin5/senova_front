@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_service.dart';
@@ -9,7 +13,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 class AuthService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage(
     // ignore: deprecated_member_use
-    aOptions: AndroidOptions(encryptedSharedPreferences: false),
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
   );
   static const String _accessKey = 'access_token';
   static const String _refreshKey = 'refresh_token';
@@ -40,6 +44,73 @@ class AuthService {
     }
 
     return await ApiService.post('/api/accounts/register/', data);
+  }
+
+  static Future<String?>? _refreshFuture;
+
+  // REFRESH ACCESS TOKEN
+  static Future<String?> refreshAccessToken() {
+    // Prevent multiple simultaneous refresh requests.
+    return _refreshFuture ??= _performTokenRefresh().whenComplete(() {
+      _refreshFuture = null;
+    });
+  }
+
+  static Future<String?> _performTokenRefresh() async {
+    try {
+      final refreshToken = await getRefreshToken();
+
+      if (refreshToken == null || refreshToken.isEmpty) {
+        debugPrint('TOKEN REFRESH FAILED: No refresh token.');
+        return null;
+      }
+
+      final response = await http
+          .post(
+            Uri.parse('${ApiService.baseUrl}/api/accounts/token/refresh/'),
+            headers: {
+              'Accept': 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'refresh': refreshToken}),
+          )
+          .timeout(ApiService.timeoutDuration);
+
+      final result = response.body.isNotEmpty ? jsonDecode(response.body) : {};
+
+      if (response.statusCode != 200 || result is! Map) {
+        debugPrint('TOKEN REFRESH REJECTED: ${response.statusCode}');
+
+        if (response.statusCode == 401 || response.statusCode == 400) {
+          await logout();
+        }
+
+        return null;
+      }
+
+      final newAccessToken = result['access'];
+
+      if (newAccessToken is! String || newAccessToken.isEmpty) {
+        debugPrint('TOKEN REFRESH FAILED: No access token returned.');
+        return null;
+      }
+
+      await _storage.write(key: _accessKey, value: newAccessToken);
+
+      // SimpleJWT can return a new refresh token when rotation is enabled.
+      final newRefreshToken = result['refresh'];
+
+      if (newRefreshToken is String && newRefreshToken.isNotEmpty) {
+        await _storage.write(key: _refreshKey, value: newRefreshToken);
+      }
+
+      debugPrint('ACCESS TOKEN REFRESHED SUCCESSFULLY');
+
+      return newAccessToken;
+    } catch (e) {
+      debugPrint('TOKEN REFRESH ERROR: $e');
+      return null;
+    }
   }
 
   // REQUEST OTP
@@ -256,8 +327,23 @@ class AuthService {
 
   // CHECK LOGIN
   static Future<bool> isLoggedIn() async {
-    final token = await getAccessToken();
-    return token != null && token.isNotEmpty;
+    try {
+      final accessToken = await getAccessToken();
+      final refreshToken = await getRefreshToken();
+
+      if (refreshToken == null || refreshToken.isEmpty) {
+        return false;
+      }
+
+      if (accessToken == null || accessToken.isEmpty) {
+        return await refreshAccessToken() != null;
+      }
+
+      return true;
+    } catch (e) {
+      debugPrint('AUTH CHECK ERROR: $e');
+      return false;
+    }
   }
 
   // LOGOUT
