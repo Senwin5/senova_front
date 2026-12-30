@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_service.dart';
@@ -50,15 +51,54 @@ class AuthService {
   }
 
   // VERIFY OTP
+
+  // VERIFY OTP AND AUTOMATICALLY LOGIN
   static Future<dynamic> verifyOTP({
     required String email,
     required String code,
   }) async {
-    return await ApiService.post('/api/accounts/otp/verify/', {
+    final response = await ApiService.post('/api/accounts/otp/verify/', {
       'email': email.trim().toLowerCase(),
       'code': code.trim(),
       'purpose': 'registration',
     });
+
+    if (response is! Map) {
+      throw Exception('Unexpected OTP verification response.');
+    }
+
+    final tokenData = response['tokens'];
+
+    if (tokenData is! Map) {
+      throw Exception('Authentication tokens were not returned.');
+    }
+
+    final accessToken = tokenData['access'];
+    final refreshToken = tokenData['refresh'];
+
+    if (accessToken is! String || refreshToken is! String) {
+      throw Exception('Invalid authentication tokens.');
+    }
+
+    // SAVE TOKENS
+    await _storage.write(key: _accessKey, value: accessToken);
+    await _storage.write(key: _refreshKey, value: refreshToken);
+
+    // SAVE USERNAME
+    final userData = response['user'];
+
+    if (userData is Map) {
+      final username = userData['username']?.toString();
+
+      if (username != null && username.isNotEmpty) {
+        await _storage.write(key: _usernameKey, value: username);
+      }
+    }
+
+    debugPrint('EMAIL VERIFIED SUCCESSFULLY');
+    debugPrint('SENOVA AUTOMATIC LOGIN SUCCESSFUL');
+
+    return response;
   }
 
   // LOGIN
@@ -109,47 +149,61 @@ class AuthService {
   // GOOGLE LOGIN
   static Future<dynamic> loginWithGoogle() async {
     try {
-      // Open Google account selection
-      final GoogleSignInAccount googleUser = await GoogleSignIn.instance
-          .authenticate();
+      debugPrint('========== GOOGLE LOGIN STARTED ==========');
 
-      // Get Google authentication details
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+      debugPrint('STEP 1: Opening Google account selection');
 
-      final String? idToken = googleAuth.idToken;
+      final googleUser = await GoogleSignIn.instance.authenticate();
+
+      debugPrint('STEP 1 SUCCESS: ${googleUser.email}');
+
+      debugPrint('STEP 2: Getting Google authentication token');
+
+      final googleAuth = googleUser.authentication;
+      final idToken = googleAuth.idToken;
 
       if (idToken == null || idToken.isEmpty) {
-        throw Exception('Google authentication token was not received.');
+        throw Exception('Google ID token is NULL or EMPTY');
       }
 
-      // Authenticate with Firebase
-      final OAuthCredential credential = GoogleAuthProvider.credential(
-        idToken: idToken,
+      debugPrint('STEP 2 SUCCESS: Google ID token received');
+
+      debugPrint('STEP 3: Authenticating with Firebase');
+
+      final credential = GoogleAuthProvider.credential(idToken: idToken);
+
+      final firebaseResult = await FirebaseAuth.instance.signInWithCredential(
+        credential,
       );
 
-      final UserCredential firebaseResult = await FirebaseAuth.instance
-          .signInWithCredential(credential);
-
-      final User? firebaseUser = firebaseResult.user;
+      final firebaseUser = firebaseResult.user;
 
       if (firebaseUser == null) {
-        throw Exception('Unable to authenticate with Firebase.');
+        throw Exception('Firebase user is NULL');
       }
 
-      // Get Firebase ID token for Django
-      final String? firebaseIdToken = await firebaseUser.getIdToken();
+      debugPrint('STEP 3 SUCCESS: Firebase authenticated');
+
+      debugPrint('STEP 4: Getting Firebase ID token');
+
+      final firebaseIdToken = await firebaseUser.getIdToken();
 
       if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
-        throw Exception('Unable to obtain Firebase ID token.');
+        throw Exception('Firebase ID token is NULL or EMPTY');
       }
 
-      // Send Firebase token to existing Django endpoint
+      debugPrint('STEP 4 SUCCESS');
+
+      debugPrint('STEP 5: Sending request to Django');
+
       final response = await ApiService.post('/api/accounts/google-login/', {
         'id_token': firebaseIdToken,
       });
 
+      debugPrint('STEP 5 RESPONSE: $response');
+
       if (response is! Map) {
-        throw Exception('Unexpected Google login response.');
+        throw Exception('Unexpected Google login response: $response');
       }
 
       final tokenData = response['tokens'] is Map
@@ -160,7 +214,7 @@ class AuthService {
       final refreshToken = tokenData['refresh'];
 
       if (accessToken is! String || refreshToken is! String) {
-        throw Exception('Login tokens were not found.');
+        throw Exception('Login tokens were not found: $response');
       }
 
       final userData = response['user'];
@@ -169,18 +223,24 @@ class AuthService {
           ? userData['username']?.toString()
           : response['username']?.toString();
 
-      // Store SENOVA authentication tokens
       await _storage.write(key: _accessKey, value: accessToken);
-
       await _storage.write(key: _refreshKey, value: refreshToken);
 
       if (username != null && username.isNotEmpty) {
         await _storage.write(key: _usernameKey, value: username);
       }
 
+      debugPrint('========== GOOGLE LOGIN SUCCESS ==========');
+
       return response;
-    } on FirebaseAuthException catch (e) {
-      throw Exception(e.message ?? 'Firebase authentication failed.');
+    } catch (e, stackTrace) {
+      debugPrint('========== GOOGLE LOGIN FAILED ==========');
+      debugPrint('ERROR TYPE: ${e.runtimeType}');
+      debugPrint('ERROR: $e');
+      debugPrint('STACK TRACE: $stackTrace');
+      debugPrint('==========================================');
+
+      rethrow;
     }
   }
 

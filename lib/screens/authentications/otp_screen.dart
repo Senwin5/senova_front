@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:senova_front/screens/authentications/login_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
 
 class OtpScreen extends StatefulWidget {
@@ -43,13 +42,9 @@ class _OtpScreenState extends State<OtpScreen> {
 
       if (!mounted) return;
 
-      _message('Email verified. You can now sign in.');
+      _message('Email verified. Login successful!');
 
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (_) => const LoginScreen()),
-        (_) => false,
-      );
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
     } catch (e) {
       _message(e.toString().replaceFirst('Exception: ', ''));
     } finally {

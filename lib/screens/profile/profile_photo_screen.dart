@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -30,6 +29,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
   Future<void> _loadPhotos() async {
     try {
       final profile = await ProfileService.getProfile();
+      debugPrint('PROFILE PHOTOS: ${profile['photos']}');
 
       if (!mounted) return;
 
@@ -49,8 +49,8 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
   Future<void> _pickAndUpload() async {
     if (_uploading) return;
 
-    if (_photos.length >= 6) {
-      _showMessage('You can upload up to 6 photos.');
+    if (_photos.length >= 4) {
+      _showMessage('You can upload up to 4 photos.');
       return;
     }
 
@@ -76,9 +76,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
       await _loadPhotos();
 
       if (mounted) {
-        _showMessage(
-          'Photo uploaded. It may need approval before your profile is complete.',
-        );
+        _showMessage('Photo uploaded successfully.');
       }
     } catch (e) {
       _showMessage(e.toString().replaceFirst('Exception: ', ''));
@@ -88,23 +86,28 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
   }
 
   void _showMessage(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Widget _photoTile(dynamic photo) {
     final imagePath = photo is Map ? photo['image']?.toString() : null;
     final isPrimary = photo is Map && photo['is_primary'] == true;
-    final approved = photo is Map && photo['is_approved'] == true;
 
     String? imageUrl;
 
-    if (imagePath != null && imagePath.isNotEmpty) {
-      imageUrl = imagePath.startsWith('http')
-          ? imagePath
-          : '${ProfileServiceImage.baseUrl}$imagePath';
+    if (imagePath != null && imagePath.trim().isNotEmpty) {
+      final path = imagePath.trim();
+
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        imageUrl = path;
+      } else {
+        imageUrl =
+            '${ProfileServiceImage.baseUrl}/${path.startsWith('/') ? path.substring(1) : path}';
+      }
     }
+
+    debugPrint('PROFILE IMAGE URL: $imageUrl');
 
     return Container(
       decoration: BoxDecoration(
@@ -120,31 +123,18 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
             Image.network(
               imageUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(
-                Icons.broken_image_outlined,
-                size: 40,
-              ),
+              errorBuilder: (_, _, _) =>
+                  const Icon(Icons.broken_image_outlined, size: 40),
             )
           else
             const Icon(Icons.image_outlined, size: 40),
 
-          Positioned(
-            left: 6,
-            right: 6,
-            bottom: 6,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (isPrimary)
-                  _tag('Primary photo', purple),
-                const SizedBox(height: 4),
-                _tag(
-                  approved ? 'Approved' : 'Pending approval',
-                  approved ? Colors.green : Colors.orange,
-                ),
-              ],
+          if (isPrimary)
+            Positioned(
+              left: 6,
+              bottom: 6,
+              child: _tag('Primary photo', purple),
             ),
-          ),
         ],
       ),
     );
@@ -185,14 +175,11 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
                 children: [
                   const Text(
                     'Show your best side',
-                    style: TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Upload up to 6 photos. Your primary approved photo is '
+                    'Upload up to 4 photos. Your primary approved photo is '
                     'required to complete your profile.',
                     style: TextStyle(color: Colors.grey.shade600),
                   ),
@@ -206,11 +193,11 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
                             itemCount: _photos.length,
                             gridDelegate:
                                 const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: 12,
-                              mainAxisSpacing: 12,
-                              childAspectRatio: 0.8,
-                            ),
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: 12,
+                                  mainAxisSpacing: 12,
+                                  childAspectRatio: 0.8,
+                                ),
                             itemBuilder: (context, index) {
                               return _photoTile(_photos[index]);
                             },
@@ -231,9 +218,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
                               ),
                             )
                           : const Icon(Icons.add_a_photo_outlined),
-                      label: Text(
-                        _uploading ? 'Uploading...' : 'Add photo',
-                      ),
+                      label: Text(_uploading ? 'Uploading...' : 'Add photo'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: purple,
                         foregroundColor: Colors.white,
@@ -248,6 +233,5 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
 }
 
 class ProfileServiceImage {
-  static const String baseUrl =
-      'https://senova-production.up.railway.app';
+  static const String baseUrl = 'https://senova-production.up.railway.app';
 }

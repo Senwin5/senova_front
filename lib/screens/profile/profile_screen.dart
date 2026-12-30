@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:senova_front/screens/profile/dating_preferences_screen.dart';
 import 'package:senova_front/screens/profile/edit_profile_screen.dart';
@@ -39,17 +38,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       setState(() => _loading = false);
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   Future<void> _open(Widget screen) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => screen),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
     if (mounted) {
       setState(() => _loading = true);
@@ -71,9 +66,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return value
         .replaceAll('_', ' ')
         .split(' ')
-        .map((word) => word.isEmpty
-            ? word
-            : '${word[0].toUpperCase()}${word.substring(1)}')
+        .map(
+          (word) => word.isEmpty
+              ? word
+              : '${word[0].toUpperCase()}${word.substring(1)}',
+        )
         .join(' ');
   }
 
@@ -84,10 +81,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: Text(
-              label,
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
+            child: Text(label, style: TextStyle(color: Colors.grey.shade600)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -120,10 +114,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           backgroundColor: purple.withValues(alpha: 0.1),
           child: Icon(icon, color: purple),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.chevron_right),
         onTap: onTap,
@@ -187,15 +178,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
-      );
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
     final complete = _profile['is_profile_complete'] == true;
-    final photos = _profile['photos'] is List
-        ? _profile['photos'] as List
-        : [];
+    final photos = _profile['photos'] is List ? _profile['photos'] as List : [];
 
     return Scaffold(
       appBar: AppBar(
@@ -203,10 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         backgroundColor: Colors.white,
         foregroundColor: purple,
         actions: [
-          IconButton(
-            onPressed: _loadProfile,
-            icon: const Icon(Icons.refresh),
-          ),
+          IconButton(onPressed: _loadProfile, icon: const Icon(Icons.refresh)),
         ],
       ),
       body: RefreshIndicator(
@@ -219,10 +203,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             Text(
               _value('display_name'),
-              style: const TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
 
@@ -247,8 +228,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (!complete) ...[
               const SizedBox(height: 12),
               const Text(
-                'Complete your details and upload a primary photo that '
-                'has been approved to finish your profile.',
+                'Complete your details and upload a primary photo '
+                'to finish your profile.',
               ),
             ],
 
@@ -257,9 +238,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SizedBox(
               height: 48,
               child: ElevatedButton.icon(
-                onPressed: () => _open(
-                  EditProfileScreen(profile: _profile),
-                ),
+                onPressed: () => _open(EditProfileScreen(profile: _profile)),
                 icon: const Icon(Icons.edit_outlined),
                 label: const Text('Edit profile'),
                 style: ElevatedButton.styleFrom(
@@ -273,10 +252,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             const Text(
               'About me',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
 
@@ -323,10 +299,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             Text(
               'Photos (${photos.length})',
-              style: const TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             _action(
               'Manage photos',

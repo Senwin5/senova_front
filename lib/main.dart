@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -22,7 +21,9 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp();
-  await GoogleSignIn.instance.initialize();
+  await GoogleSignIn.instance.initialize(
+    serverClientId: '402298229747-mimt71iiirbdba2cgn37f4lktpdjmttg.apps.googleusercontent.com',
+  );
 
   runApp(const SenovaApp());
 }
@@ -57,8 +58,7 @@ class SenovaApp extends StatelessWidget {
         '/profile': (context) => const ProfileScreen(),
         '/edit-profile': (context) => const EditProfileScreen(),
         '/profile-photos': (context) => const ProfilePhotoScreen(),
-        '/dating-preferences': (context) =>
-            const DatingPreferencesScreen(),
+        '/dating-preferences': (context) => const DatingPreferencesScreen(),
         '/blueprint': (context) => const BlueprintScreen(),
       },
     );
@@ -158,8 +158,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
     return FutureBuilder<Map<String, dynamic>>(
       future: _profileFuture,
       builder: (context, profileSnapshot) {
-        if (profileSnapshot.connectionState ==
-            ConnectionState.waiting) {
+        if (profileSnapshot.connectionState == ConnectionState.waiting) {
           return const LoadingScreen();
         }
 
@@ -172,8 +171,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
         final profile = profileSnapshot.data ?? {};
 
-        final profileComplete =
-            profile['is_profile_complete'] == true;
+        final profileComplete = profile['is_profile_complete'] == true;
 
         if (!profileComplete) {
           return ProfileSetupRequiredScreen(
@@ -185,8 +183,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
         return FutureBuilder<Map<String, dynamic>>(
           future: _blueprintFuture,
           builder: (context, blueprintSnapshot) {
-            if (blueprintSnapshot.connectionState ==
-                ConnectionState.waiting) {
+            if (blueprintSnapshot.connectionState == ConnectionState.waiting) {
               return const LoadingScreen();
             }
 
@@ -199,8 +196,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
             final blueprint = blueprintSnapshot.data ?? {};
 
-            final blueprintComplete =
-                blueprint['is_completed'] == true;
+            final blueprintComplete = blueprint['is_completed'] == true;
 
             if (!blueprintComplete) {
               return BlueprintScreen(
@@ -217,9 +213,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
                   return const LoadingScreen();
                 }
 
-                return HomeScreen(
-                  username: usernameSnapshot.data ?? 'User',
-                );
+                return HomeScreen(username: usernameSnapshot.data ?? 'User');
               },
             );
           },
@@ -247,9 +241,7 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photos = profile['photos'] is List
-        ? profile['photos'] as List
-        : [];
+    final photos = profile['photos'] is List ? profile['photos'] as List : [];
 
     final hasPhotos = photos.isNotEmpty;
 
@@ -260,21 +252,14 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
             padding: const EdgeInsets.all(24),
             child: Column(
               children: [
-                const Icon(
-                  Icons.favorite_rounded,
-                  color: purple,
-                  size: 55,
-                ),
+                const Icon(Icons.favorite_rounded, color: purple, size: 55),
 
                 const SizedBox(height: 20),
 
                 const Text(
                   'Let’s complete your profile',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
                 ),
 
                 const SizedBox(height: 12),
@@ -283,10 +268,7 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                   'Before discovering meaningful connections, '
                   'we need a few details about you.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.grey.shade600,
-                    height: 1.5,
-                  ),
+                  style: TextStyle(color: Colors.grey.shade600, height: 1.5),
                 ),
 
                 const SizedBox(height: 30),
@@ -299,9 +281,7 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => EditProfileScreen(
-                          profile: profile,
-                        ),
+                        builder: (_) => EditProfileScreen(profile: profile),
                       ),
                     );
 
@@ -335,10 +315,7 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                   'Your primary photo must be approved before '
                   'your profile can be marked complete.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey,
-                  ),
+                  style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
 
                 const SizedBox(height: 20),
@@ -375,17 +352,9 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
           backgroundColor: purple.withValues(alpha: 0.1),
           child: Icon(icon, color: purple),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
-        ),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle),
-        trailing: const Icon(
-          Icons.arrow_forward_ios,
-          size: 16,
-        ),
+        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
         onTap: onTap,
       ),
     );
@@ -402,11 +371,7 @@ class LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(
-        child: CircularProgressIndicator(
-          color: Color(0xFF5426A8),
-        ),
-      ),
+      body: Center(child: CircularProgressIndicator(color: Color(0xFF5426A8))),
     );
   }
 }
@@ -419,11 +384,7 @@ class ErrorScreen extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
-  const ErrorScreen({
-    super.key,
-    required this.message,
-    required this.onRetry,
-  });
+  const ErrorScreen({super.key, required this.message, required this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -444,18 +405,12 @@ class ErrorScreen extends StatelessWidget {
 
               const Text(
                 'Unable to load your account',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
               ),
 
               const SizedBox(height: 8),
 
-              Text(
-                message,
-                textAlign: TextAlign.center,
-              ),
+              Text(message, textAlign: TextAlign.center),
 
               const SizedBox(height: 20),
 
@@ -470,4 +425,3 @@ class ErrorScreen extends StatelessWidget {
     );
   }
 }
- 
