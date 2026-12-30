@@ -149,6 +149,50 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
     );
   }
 
+  void _showFullScreenPhoto(String imageUrl) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: EdgeInsets.zero,
+          child: Stack(
+            children: [
+              Center(
+                child: InteractiveViewer(
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.broken_image,
+                        color: Colors.white,
+                        size: 60,
+                      );
+                    },
+                  ),
+                ),
+              ),
+
+              Positioned(
+                top: 40,
+                right: 15,
+                child: IconButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   void _showMessage(String message) {
     ScaffoldMessenger.of(context)
         .showSnackBar(SnackBar(content: Text(message)));
@@ -191,29 +235,32 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
         fit: StackFit.expand,
         children: [
           if (imageUrl != null)
-            Image.network(
-              imageUrl,
-              fit: BoxFit.cover,
-              width: double.infinity,
-              height: double.infinity,
-              loadingBuilder: (context, child, progress) {
-                if (progress == null) return child;
+            GestureDetector(
+              onTap: () => _showFullScreenPhoto(imageUrl!),
+              child: Image.network(
+                imageUrl,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                loadingBuilder: (context, child, progress) {
+                  if (progress == null) return child;
 
-                return const Center(
-                  child: CircularProgressIndicator(color: purple),
-                );
-              },
-              errorBuilder: (context, error, stackTrace) {
-                debugPrint('CLOUDINARY IMAGE ERROR: $error');
+                  return const Center(
+                    child: CircularProgressIndicator(color: purple),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('CLOUDINARY IMAGE ERROR: $error');
 
-                return const Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    size: 40,
-                    color: Colors.red,
-                  ),
-                );
-              },
+                  return const Center(
+                    child: Icon(
+                      Icons.broken_image_outlined,
+                      size: 40,
+                      color: Colors.red,
+                    ),
+                  );
+                },
+              ),
             )
           else
             const Center(child: Icon(Icons.image_outlined, size: 40)),
@@ -223,6 +270,18 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
               left: 6,
               bottom: 6,
               child: _tag('Primary photo', purple),
+            ),
+
+          if (imageUrl != null)
+            const Positioned(
+              right: 8,
+              top: 8,
+              child: Icon(
+                Icons.zoom_in,
+                color: Colors.white,
+                size: 24,
+                shadows: [Shadow(color: Colors.black54, blurRadius: 5)],
+              ),
             ),
         ],
       ),
