@@ -167,8 +167,14 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
       if (path.startsWith('http://') || path.startsWith('https://')) {
         imageUrl = path;
       } else {
-        imageUrl =
-            '${ProfileServiceImage.baseUrl}/${path.startsWith('/') ? path.substring(1) : path}';
+        final cleanPath = path.startsWith('/') ? path.substring(1) : path;
+
+        if (cleanPath.startsWith('image/upload/')) {
+          imageUrl =
+              '${ProfileServiceImage.baseUrl}/${cleanPath.substring('image/upload/'.length)}';
+        } else {
+          imageUrl = '${ProfileServiceImage.baseUrl}/$cleanPath';
+        }
       }
     }
 
