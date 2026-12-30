@@ -46,7 +46,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
     }
   }
 
-  Future<void> _pickAndUpload() async {
+  Future<void> _pickAndUpload(ImageSource source) async {
     if (_uploading) return;
 
     if (_photos.length >= 4) {
@@ -55,12 +55,12 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
     }
 
     final selected = await _picker.pickImage(
-      source: ImageSource.gallery,
+      source: source,
       imageQuality: 85,
       maxWidth: 1600,
     );
 
-    if (selected == null) return;
+    if (selected == null || !mounted) return;
 
     setState(() => _uploading = true);
 
@@ -79,10 +79,74 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
         _showMessage('Photo uploaded successfully.');
       }
     } catch (e) {
-      _showMessage(e.toString().replaceFirst('Exception: ', ''));
+      if (mounted) {
+        _showMessage(e.toString().replaceFirst('Exception: ', ''));
+      }
     } finally {
-      if (mounted) setState(() => _uploading = false);
+      if (mounted) {
+        setState(() => _uploading = false);
+      }
     }
+  }
+
+  void _showPhotoOptions() {
+    if (_uploading) return;
+
+    if (_photos.length >= 4) {
+      _showMessage('You can upload up to 4 photos.');
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Add a profile photo',
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 20),
+
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFEDE5FA),
+                    child: Icon(Icons.camera_alt, color: purple),
+                  ),
+                  title: const Text('Take a photo'),
+                  subtitle: const Text('Open your camera'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _pickAndUpload(ImageSource.camera);
+                  },
+                ),
+
+                ListTile(
+                  leading: const CircleAvatar(
+                    backgroundColor: Color(0xFFEDE5FA),
+                    child: Icon(Icons.photo_library, color: purple),
+                  ),
+                  title: const Text('Choose from gallery'),
+                  subtitle: const Text('Select an existing photo'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _pickAndUpload(ImageSource.gallery);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   void _showMessage(String message) {
@@ -92,6 +156,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
 
   Widget _photoTile(dynamic photo) {
     final imagePath = photo is Map ? photo['image']?.toString() : null;
+
     final isPrimary = photo is Map && photo['is_primary'] == true;
 
     String? imageUrl;
@@ -123,11 +188,29 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
             Image.network(
               imageUrl,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) =>
-                  const Icon(Icons.broken_image_outlined, size: 40),
+              width: double.infinity,
+              height: double.infinity,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+
+                return const Center(
+                  child: CircularProgressIndicator(color: purple),
+                );
+              },
+              errorBuilder: (context, error, stackTrace) {
+                debugPrint('CLOUDINARY IMAGE ERROR: $error');
+
+                return const Center(
+                  child: Icon(
+                    Icons.broken_image_outlined,
+                    size: 40,
+                    color: Colors.red,
+                  ),
+                );
+              },
             )
           else
-            const Icon(Icons.image_outlined, size: 40),
+            const Center(child: Icon(Icons.image_outlined, size: 40)),
 
           if (isPrimary)
             Positioned(
@@ -207,7 +290,7 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton.icon(
-                      onPressed: _uploading ? null : _pickAndUpload,
+                      onPressed: _uploading ? null : _showPhotoOptions,
                       icon: _uploading
                           ? const SizedBox(
                               width: 18,
@@ -233,5 +316,8 @@ class _ProfilePhotoScreenState extends State<ProfilePhotoScreen> {
 }
 
 class ProfileServiceImage {
-  static const String baseUrl = 'https://senova-production.up.railway.app';
+  static const String cloudName = 'jbbxepjh';
+
+  static const String baseUrl =
+      'https://res.cloudinary.com/$cloudName/image/upload';
 }

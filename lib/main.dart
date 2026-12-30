@@ -21,6 +21,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await Firebase.initializeApp();
+
   await GoogleSignIn.instance.initialize(
     serverClientId: '402298229747-mimt71iiirbdba2cgn37f4lktpdjmttg.apps.googleusercontent.com',
   );
@@ -36,7 +37,6 @@ class SenovaApp extends StatelessWidget {
     return MaterialApp(
       title: 'SENOVA',
       debugShowCheckedModeBanner: false,
-
       theme: ThemeData(
         useMaterial3: true,
         scaffoldBackgroundColor: const Color(0xFFFCFAFF),
@@ -48,9 +48,7 @@ class SenovaApp extends StatelessWidget {
         ),
         fontFamily: 'Roboto',
       ),
-
       home: const SplashScreen(),
-
       routes: {
         '/onboarding': (context) => const OnboardingScreen(),
         '/welcome': (context) => const WelcomeScreen(),
@@ -130,7 +128,9 @@ class OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<OnboardingGate> {
   late Future<Map<String, dynamic>> _profileFuture;
-  late Future<Map<String, dynamic>> _blueprintFuture;
+
+  Future<Map<String, dynamic>>? _blueprintFuture;
+
   late Future<String> _usernameFuture;
 
   @override
@@ -141,7 +141,10 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
   void _loadAccount() {
     _profileFuture = ProfileService.getProfile();
-    _blueprintFuture = ProfileService.getBlueprint();
+
+    // Blueprint will load only after profile is complete.
+    _blueprintFuture = null;
+
     _usernameFuture = AuthService.getUsername();
   }
 
@@ -180,8 +183,11 @@ class _OnboardingGateState extends State<OnboardingGate> {
           );
         }
 
+        // Only request blueprint after profile completion.
+        _blueprintFuture ??= ProfileService.getBlueprint();
+
         return FutureBuilder<Map<String, dynamic>>(
-          future: _blueprintFuture,
+          future: _blueprintFuture!,
           builder: (context, blueprintSnapshot) {
             if (blueprintSnapshot.connectionState == ConnectionState.waiting) {
               return const LoadingScreen();
@@ -295,7 +301,7 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                   Icons.photo_camera_outlined,
                   'Profile photos',
                   hasPhotos
-                      ? 'Your photo may still need approval'
+                      ? 'Manage your uploaded photos'
                       : 'Upload a photo of yourself',
                   () async {
                     await Navigator.push(
@@ -312,8 +318,8 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                 const SizedBox(height: 25),
 
                 const Text(
-                  'Your primary photo must be approved before '
-                  'your profile can be marked complete.',
+                  'Upload your details and a primary photo '
+                  'to complete your profile.',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 12, color: Colors.grey),
                 ),
