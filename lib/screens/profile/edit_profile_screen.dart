@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:senova_front/services/profile_service.dart';
 
@@ -12,7 +11,7 @@ class EditProfileScreen extends StatefulWidget {
 }
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
-  final _formKey = GlobalKey<FormState>();
+  final _formKeys = List.generate(3, (_) => GlobalKey<FormState>());
 
   late final TextEditingController _nameController;
   late final TextEditingController _bioController;
@@ -26,7 +25,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   String? _gender;
   String? _relationshipGoal;
   String? _complexion;
+
   bool _saving = false;
+  int _currentStep = 0;
 
   static const purple = Color(0xFF5426A8);
 
@@ -83,10 +84,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     super.dispose();
   }
 
-  InputDecoration _decoration(String label, {String? hint}) {
+  InputDecoration _decoration(String label) {
     return InputDecoration(
       labelText: label,
-      hintText: hint,
       filled: true,
       fillColor: Colors.white,
       border: OutlineInputBorder(
@@ -110,7 +110,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     int maxLines = 1,
     TextInputType keyboardType = TextInputType.text,
     int? maxLength,
-    bool required = false,
+    bool heightField = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -120,14 +120,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         maxLength: maxLength,
         keyboardType: keyboardType,
         decoration: _decoration(label),
-        validator: required
-            ? (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'This field is required';
-                }
-                return null;
-              }
-            : null,
+        validator: (value) {
+          if (value == null || value.trim().isEmpty) {
+            return '$label is required';
+          }
+
+          if (heightField) {
+            final height = int.tryParse(value.trim());
+
+            if (height == null || height < 50 || height > 250) {
+              return 'Height must be between 50 and 250 cm';
+            }
+          }
+
+          return null;
+        },
       ),
     );
   }
@@ -142,36 +149,52 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       padding: const EdgeInsets.only(bottom: 16),
       child: DropdownButtonFormField<String>(
         initialValue: value,
+        isExpanded: true,
         decoration: _decoration(label),
         items: items,
+        validator: (value) {
+          if (value == null || value.isEmpty) {
+            return '$label is required';
+          }
+          return null;
+        },
         onChanged: onChanged,
       ),
     );
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    if (_gender == null) {
-      _message('Please select your gender.');
+  void _nextStep() {
+    if (!_formKeys[_currentStep].currentState!.validate()) {
       return;
     }
 
-    if (_complexion == null) {
-      _message('Please select your complexion.');
-      return;
+    setState(() {
+      _currentStep++;
+    });
+  }
+
+  void _previousStep() {
+    if (_currentStep > 0) {
+      setState(() {
+        _currentStep--;
+      });
+    }
+  }
+
+  Future<void> _save() async {
+    // Validate every field in all three steps before saving.
+    for (final key in _formKeys) {
+      if (!key.currentState!.validate()) {
+        return;
+      }
     }
 
     final heightText = _heightController.text.trim();
-    int? height;
+    final height = int.tryParse(heightText);
 
-    if (heightText.isNotEmpty) {
-      height = int.tryParse(heightText);
-
-      if (height == null || height < 50 || height > 250) {
-        _message('Height must be between 50 and 250 cm.');
-        return;
-      }
+    if (height == null || height < 50 || height > 250) {
+      _message('Height must be between 50 and 250 cm.');
+      return;
     }
 
     setState(() => _saving = true);
@@ -208,123 +231,209 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   void _message(String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Widget _stepIndicator() {
+    return Row(
+      children: List.generate(3, (index) {
+        return Expanded(
+          child: Container(
+            height: 5,
+            margin: EdgeInsets.only(right: index == 2 ? 0 : 7),
+            decoration: BoxDecoration(
+              color: index <= _currentStep ? purple : Colors.grey.shade300,
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _buildStep(int index, List<Widget> fields) {
+    return Form(
+      key: _formKeys[index],
+      child: ListView(padding: const EdgeInsets.all(20), children: fields),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final steps = [
+      _buildStep(0, [
+        const Text(
+          'Tell people about yourself',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Complete all your basic profile information.',
+          style: TextStyle(color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 24),
+        _field(_nameController, 'Display name'),
+        _field(_bioController, 'About me', maxLines: 4, maxLength: 1000),
+        _dropdown('Gender', _gender, const [
+          DropdownMenuItem(value: 'male', child: Text('Male')),
+          DropdownMenuItem(value: 'female', child: Text('Female')),
+        ], (value) => setState(() => _gender = value)),
+        _dropdown('Relationship goal', _relationshipGoal, const [
+          DropdownMenuItem(
+            value: 'long_term',
+            child: Text('Long-term relationship'),
+          ),
+          DropdownMenuItem(value: 'casual', child: Text('Casual dating')),
+          DropdownMenuItem(value: 'friendship', child: Text('Friendship')),
+          DropdownMenuItem(value: 'marriage', child: Text('Marriage')),
+          DropdownMenuItem(value: 'not_sure', child: Text('Not sure yet')),
+        ], (value) => setState(() => _relationshipGoal = value)),
+      ]),
+      _buildStep(1, [
+        const Text(
+          'Your location',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Complete all your location details.',
+          style: TextStyle(color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 24),
+        _field(_nationalityController, 'Nationality'),
+        _field(_stateController, 'State'),
+        _field(_cityController, 'City'),
+        _dropdown('Complexion', _complexion, const [
+          DropdownMenuItem(value: 'fair', child: Text('Fair')),
+          DropdownMenuItem(value: 'light', child: Text('Light')),
+          DropdownMenuItem(value: 'brown', child: Text('Brown')),
+          DropdownMenuItem(value: 'dark', child: Text('Dark')),
+        ], (value) => setState(() => _complexion = value)),
+      ]),
+      _buildStep(2, [
+        const Text(
+          'More about you',
+          style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          'Complete all your remaining profile details.',
+          style: TextStyle(color: Colors.grey.shade600),
+        ),
+        const SizedBox(height: 24),
+        _field(_occupationController, 'Occupation'),
+        _field(_educationController, 'Education'),
+        _field(
+          _heightController,
+          'Height in cm',
+          keyboardType: TextInputType.number,
+          heightField: true,
+        ),
+      ]),
+    ];
+
     return Scaffold(
+      backgroundColor: const Color(0xFFFCFAFF),
       appBar: AppBar(
         title: const Text('Edit profile'),
         foregroundColor: purple,
         backgroundColor: Colors.white,
+        elevation: 0,
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+      body: SafeArea(
+        child: Column(
           children: [
-            const Text(
-              'Tell people about yourself',
-              style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Complete your details to help others get to know you.',
-              style: TextStyle(color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 24),
-
-            _field(_nameController, 'Display name', required: true),
-            _field(
-              _bioController,
-              'About me',
-              maxLines: 4,
-              maxLength: 1000,
-            ),
-
-            _dropdown(
-              'Gender',
-              _gender,
-              const [
-                DropdownMenuItem(value: 'male', child: Text('Male')),
-                DropdownMenuItem(value: 'female', child: Text('Female')),
-              ],
-              (value) => setState(() => _gender = value),
-            ),
-
-            _dropdown(
-              'Relationship goal',
-              _relationshipGoal,
-              const [
-                DropdownMenuItem(
-                  value: 'long_term',
-                  child: Text('Long-term relationship'),
-                ),
-                DropdownMenuItem(
-                  value: 'casual',
-                  child: Text('Casual dating'),
-                ),
-                DropdownMenuItem(
-                  value: 'friendship',
-                  child: Text('Friendship'),
-                ),
-                DropdownMenuItem(
-                  value: 'marriage',
-                  child: Text('Marriage'),
-                ),
-                DropdownMenuItem(
-                  value: 'not_sure',
-                  child: Text('Not sure yet'),
-                ),
-              ],
-              (value) => setState(() => _relationshipGoal = value),
-            ),
-
-            _field(_nationalityController, 'Nationality', required: true),
-            _field(_stateController, 'State', required: true),
-            _field(_cityController, 'City', required: true),
-
-            _dropdown(
-              'Complexion',
-              _complexion,
-              const [
-                DropdownMenuItem(value: 'fair', child: Text('Fair')),
-                DropdownMenuItem(value: 'light', child: Text('Light')),
-                DropdownMenuItem(value: 'brown', child: Text('Brown')),
-                DropdownMenuItem(value: 'dark', child: Text('Dark')),
-              ],
-              (value) => setState(() => _complexion = value),
-            ),
-
-            _field(_occupationController, 'Occupation'),
-            _field(_educationController, 'Education'),
-            _field(
-              _heightController,
-              'Height in cm',
-              keyboardType: TextInputType.number,
-            ),
-
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 54,
-              child: ElevatedButton(
-                onPressed: _saving ? null : _save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: purple,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: _saving
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text(
-                        'Save profile',
-                        style: TextStyle(fontWeight: FontWeight.bold),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'STEP ${_currentStep + 1} OF 3',
+                        style: const TextStyle(
+                          color: purple,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12,
+                        ),
                       ),
+                      Text(
+                        '${((_currentStep + 1) / 3 * 100).round()}%',
+                        style: TextStyle(color: Colors.grey.shade600),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _stepIndicator(),
+                ],
+              ),
+            ),
+            Expanded(
+              child: IndexedStack(index: _currentStep, children: steps),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border(top: BorderSide(color: Colors.grey.shade200)),
+              ),
+              child: Row(
+                children: [
+                  if (_currentStep > 0) ...[
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: _saving ? null : _previousStep,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: purple,
+                          minimumSize: const Size(0, 52),
+                          side: const BorderSide(color: purple),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        child: const Text('Back'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    flex: 2,
+                    child: ElevatedButton(
+                      onPressed: _saving
+                          ? null
+                          : _currentStep == 2
+                          ? _save
+                          : _nextStep,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: purple,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size(0, 52),
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: _saving
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              _currentStep == 2 ? 'Save profile' : 'Continue',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],

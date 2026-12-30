@@ -17,6 +17,24 @@ import 'package:senova_front/screens/blueprint/blueprint_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
 import 'package:senova_front/services/profile_service.dart';
 
+// ============================================================
+// COLORS
+// ============================================================
+
+class SenovaColors {
+  static const purple = Color(0xFF5426A8);
+  static const deepPurple = Color(0xFF32105F);
+  static const lavender = Color(0xFFF1EBF8);
+  static const background = Color(0xFFFCFAFF);
+  static const text = Color(0xFF292333);
+  static const grey = Color(0xFF77717F);
+  static const border = Color(0xFFE9E3EF);
+}
+
+// ============================================================
+// MAIN
+// ============================================================
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -29,6 +47,10 @@ Future<void> main() async {
   runApp(const SenovaApp());
 }
 
+// ============================================================
+// APP
+// ============================================================
+
 class SenovaApp extends StatelessWidget {
   const SenovaApp({super.key});
 
@@ -37,18 +59,61 @@ class SenovaApp extends StatelessWidget {
     return MaterialApp(
       title: 'SENOVA',
       debugShowCheckedModeBanner: false,
+
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFFCFAFF),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF5426A8),
-          primary: const Color(0xFF5426A8),
-          secondary: const Color(0xFF9B65E8),
-          surface: const Color(0xFFFCFAFF),
-        ),
         fontFamily: 'Roboto',
+        scaffoldBackgroundColor: SenovaColors.background,
+
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: SenovaColors.purple,
+          primary: SenovaColors.purple,
+          secondary: SenovaColors.deepPurple,
+          surface: Colors.white,
+        ),
+
+        appBarTheme: const AppBarTheme(
+          backgroundColor: SenovaColors.background,
+          foregroundColor: SenovaColors.deepPurple,
+          elevation: 0,
+          centerTitle: true,
+        ),
+
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: SenovaColors.purple,
+            foregroundColor: Colors.white,
+            elevation: 0,
+            minimumSize: const Size(double.infinity, 50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        ),
+
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: SenovaColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: SenovaColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(
+              color: SenovaColors.purple,
+              width: 1.5,
+            ),
+          ),
+        ),
       ),
+
       home: const SplashScreen(),
+
       routes: {
         '/onboarding': (context) => const OnboardingScreen(),
         '/welcome': (context) => const WelcomeScreen(),
@@ -116,7 +181,7 @@ class _AuthGateState extends State<AuthGate> {
 }
 
 // ============================================================
-// PROFILE AND BLUEPRINT ONBOARDING GATE
+// ONBOARDING GATE
 // ============================================================
 
 class OnboardingGate extends StatefulWidget {
@@ -128,9 +193,7 @@ class OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<OnboardingGate> {
   late Future<Map<String, dynamic>> _profileFuture;
-
   Future<Map<String, dynamic>>? _blueprintFuture;
-
   late Future<String> _usernameFuture;
 
   @override
@@ -141,10 +204,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
   void _loadAccount() {
     _profileFuture = ProfileService.getProfile();
-
-    // Blueprint will load only after profile is complete.
     _blueprintFuture = null;
-
     _usernameFuture = AuthService.getUsername();
   }
 
@@ -173,7 +233,6 @@ class _OnboardingGateState extends State<OnboardingGate> {
         }
 
         final profile = profileSnapshot.data ?? {};
-
         final profileComplete = profile['is_profile_complete'] == true;
 
         if (!profileComplete) {
@@ -183,7 +242,6 @@ class _OnboardingGateState extends State<OnboardingGate> {
           );
         }
 
-        // Only request blueprint after profile completion.
         _blueprintFuture ??= ProfileService.getBlueprint();
 
         return FutureBuilder<Map<String, dynamic>>(
@@ -201,7 +259,6 @@ class _OnboardingGateState extends State<OnboardingGate> {
             }
 
             final blueprint = blueprintSnapshot.data ?? {};
-
             final blueprintComplete = blueprint['is_completed'] == true;
 
             if (!blueprintComplete) {
@@ -230,7 +287,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
 }
 
 // ============================================================
-// PROFILE SETUP REQUIRED SCREEN
+// PROFILE SETUP SCREEN
 // ============================================================
 
 class ProfileSetupRequiredScreen extends StatelessWidget {
@@ -243,8 +300,6 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
     required this.onProfileUpdated,
   });
 
-  static const purple = Color(0xFF5426A8);
-
   @override
   Widget build(BuildContext context) {
     final photos = profile['photos'] is List ? profile['photos'] as List : [];
@@ -252,58 +307,79 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
     final hasPhotos = photos.isNotEmpty;
 
     return Scaffold(
+      backgroundColor: SenovaColors.background,
+
+      appBar: AppBar(
+        title: const Text(
+          'SENOVA',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            letterSpacing: 2,
+            color: SenovaColors.deepPurple,
+          ),
+        ),
+      ),
+
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const Icon(Icons.favorite_rounded, color: purple, size: 55),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(22),
 
-                const SizedBox(height: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.favorite_rounded,
+                color: SenovaColors.purple,
+                size: 38,
+              ),
 
-                const Text(
-                  'Let’s complete your profile',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+              const SizedBox(height: 20),
+
+              const Text(
+                'Complete your profile',
+                style: TextStyle(
+                  fontSize: 25,
+                  fontWeight: FontWeight.bold,
+                  color: SenovaColors.deepPurple,
                 ),
+              ),
 
-                const SizedBox(height: 12),
+              const SizedBox(height: 10),
 
-                Text(
-                  'Before discovering meaningful connections, '
-                  'we need a few details about you.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.grey.shade600, height: 1.5),
+              const Text(
+                'Tell us a little about yourself before '
+                'discovering meaningful connections.',
+                style: TextStyle(
+                  fontSize: 14,
+                  height: 1.6,
+                  color: SenovaColors.grey,
                 ),
+              ),
 
-                const SizedBox(height: 30),
+              const SizedBox(height: 30),
 
-                _setupItem(
-                  Icons.person_outline,
-                  'Personal details',
-                  'Add your name, bio and other information',
-                  () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => EditProfileScreen(profile: profile),
+              _setupItem(
+                icon: Icons.person_outline,
+                title: 'Personal details',
+                subtitle: 'Add your name, bio and other information',
+                onTap: () async {
+                  final result = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => EditProfileScreen(profile: profile),
+                    ),
+                  );
+
+                  if (!context.mounted) return;
+
+                  if (result == true) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Personal details saved successfully!'),
+                        backgroundColor: SenovaColors.purple,
                       ),
                     );
 
-                    onProfileUpdated();
-                  },
-                ),
-
-                const SizedBox(height: 12),
-
-                _setupItem(
-                  Icons.photo_camera_outlined,
-                  'Profile photos',
-                  hasPhotos
-                      ? 'Manage your uploaded photos'
-                      : 'Upload a photo of yourself',
-                  () async {
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -311,56 +387,115 @@ class ProfileSetupRequiredScreen extends StatelessWidget {
                       ),
                     );
 
+                    if (!context.mounted) return;
+
                     onProfileUpdated();
-                  },
+                  }
+                },
+              ),
+
+              const SizedBox(height: 14),
+
+              _setupItem(
+                icon: Icons.photo_camera_outlined,
+                title: 'Profile photos',
+                subtitle: hasPhotos
+                    ? 'Manage your uploaded photos'
+                    : 'Upload a photo of yourself',
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ProfilePhotoScreen(),
+                    ),
+                  );
+
+                  onProfileUpdated();
+                },
+              ),
+
+              const SizedBox(height: 25),
+
+              Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  color: SenovaColors.lavender,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-
-                const SizedBox(height: 25),
-
-                const Text(
-                  'Upload your details and a primary photo '
-                  'to complete your profile.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                child: const Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, color: SenovaColors.purple),
+                    SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Add your personal details and a primary '
+                        'photo to complete your profile.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.5,
+                          color: SenovaColors.deepPurple,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
+              ),
 
-                const SizedBox(height: 20),
+              const SizedBox(height: 25),
 
-                TextButton.icon(
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
                   onPressed: onProfileUpdated,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Check profile completion'),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _setupItem(
-    IconData icon,
-    String title,
-    String subtitle,
-    VoidCallback onTap,
-  ) {
+  Widget _setupItem({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
     return Card(
+      margin: EdgeInsets.zero,
       color: Colors.white,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: SenovaColors.border),
       ),
       child: ListTile(
-        contentPadding: const EdgeInsets.all(12),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         leading: CircleAvatar(
-          backgroundColor: purple.withValues(alpha: 0.1),
-          child: Icon(icon, color: purple),
+          backgroundColor: SenovaColors.lavender,
+          child: Icon(icon, color: SenovaColors.purple),
         ),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+        title: Text(
+          title,
+          style: const TextStyle(
+            color: SenovaColors.text,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: const TextStyle(color: SenovaColors.grey, fontSize: 12),
+        ),
+        trailing: const Icon(
+          Icons.arrow_forward_ios,
+          color: SenovaColors.purple,
+          size: 15,
+        ),
         onTap: onTap,
       ),
     );
@@ -377,7 +512,13 @@ class LoadingScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Scaffold(
-      body: Center(child: CircularProgressIndicator(color: Color(0xFF5426A8))),
+      backgroundColor: SenovaColors.background,
+      body: Center(
+        child: CircularProgressIndicator(
+          color: SenovaColors.purple,
+          strokeWidth: 3,
+        ),
+      ),
     );
   }
 }
@@ -395,34 +536,53 @@ class ErrorScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: SenovaColors.background,
+
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
+
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
                 Icons.cloud_off_outlined,
-                size: 48,
-                color: Colors.grey,
+                size: 45,
+                color: SenovaColors.purple,
               ),
 
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
 
               const Text(
                 'Unable to load your account',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: SenovaColors.deepPurple,
+                ),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
-              Text(message, textAlign: TextAlign.center),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: SenovaColors.grey,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
 
-              const SizedBox(height: 20),
+              const SizedBox(height: 22),
 
-              ElevatedButton(
-                onPressed: onRetry,
-                child: const Text('Try again'),
+              SizedBox(
+                width: 160,
+                child: ElevatedButton(
+                  onPressed: onRetry,
+                  child: const Text('Try again'),
+                ),
               ),
             ],
           ),
