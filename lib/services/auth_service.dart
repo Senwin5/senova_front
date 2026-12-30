@@ -1,12 +1,15 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'api_service.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
-  static const FlutterSecureStorage _storage = FlutterSecureStorage();
-
+  static const FlutterSecureStorage _storage = FlutterSecureStorage(
+    // ignore: deprecated_member_use
+    aOptions: AndroidOptions(encryptedSharedPreferences: false),
+  );
   static const String _accessKey = 'access_token';
   static const String _refreshKey = 'refresh_token';
   static const String _usernameKey = 'username';
@@ -103,17 +106,15 @@ class AuthService {
     return await _storage.read(key: _accessKey);
   }
 
-
-    // GOOGLE LOGIN
+  // GOOGLE LOGIN
   static Future<dynamic> loginWithGoogle() async {
     try {
       // Open Google account selection
-      final GoogleSignInAccount googleUser =
-          await GoogleSignIn.instance.authenticate();
+      final GoogleSignInAccount googleUser = await GoogleSignIn.instance
+          .authenticate();
 
       // Get Google authentication details
-      final GoogleSignInAuthentication googleAuth =
-          googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
 
       final String? idToken = googleAuth.idToken;
 
@@ -122,13 +123,12 @@ class AuthService {
       }
 
       // Authenticate with Firebase
-      final OAuthCredential credential =
-          GoogleAuthProvider.credential(
+      final OAuthCredential credential = GoogleAuthProvider.credential(
         idToken: idToken,
       );
 
-      final UserCredential firebaseResult =
-          await FirebaseAuth.instance.signInWithCredential(credential);
+      final UserCredential firebaseResult = await FirebaseAuth.instance
+          .signInWithCredential(credential);
 
       final User? firebaseUser = firebaseResult.user;
 
@@ -137,27 +137,24 @@ class AuthService {
       }
 
       // Get Firebase ID token for Django
-      final String? firebaseIdToken =
-          await firebaseUser.getIdToken();
+      final String? firebaseIdToken = await firebaseUser.getIdToken();
 
       if (firebaseIdToken == null || firebaseIdToken.isEmpty) {
         throw Exception('Unable to obtain Firebase ID token.');
       }
 
       // Send Firebase token to existing Django endpoint
-      final response = await ApiService.post(
-        '/api/accounts/google-login/',
-        {
-          'id_token': firebaseIdToken,
-        },
-      );
+      final response = await ApiService.post('/api/accounts/google-login/', {
+        'id_token': firebaseIdToken,
+      });
 
       if (response is! Map) {
         throw Exception('Unexpected Google login response.');
       }
 
-      final tokenData =
-          response['tokens'] is Map ? response['tokens'] : response;
+      final tokenData = response['tokens'] is Map
+          ? response['tokens']
+          : response;
 
       final accessToken = tokenData['access'];
       final refreshToken = tokenData['refresh'];
@@ -173,21 +170,12 @@ class AuthService {
           : response['username']?.toString();
 
       // Store SENOVA authentication tokens
-      await _storage.write(
-        key: _accessKey,
-        value: accessToken,
-      );
+      await _storage.write(key: _accessKey, value: accessToken);
 
-      await _storage.write(
-        key: _refreshKey,
-        value: refreshToken,
-      );
+      await _storage.write(key: _refreshKey, value: refreshToken);
 
       if (username != null && username.isNotEmpty) {
-        await _storage.write(
-          key: _usernameKey,
-          value: username,
-        );
+        await _storage.write(key: _usernameKey, value: username);
       }
 
       return response;
@@ -195,7 +183,6 @@ class AuthService {
       throw Exception(e.message ?? 'Firebase authentication failed.');
     }
   }
-  
 
   // GET REFRESH TOKEN
   static Future<String?> getRefreshToken() async {

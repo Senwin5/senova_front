@@ -25,6 +25,11 @@ class SenovaBottomNav extends StatelessWidget {
       label: 'Likes',
     ),
     BottomNavigationBarItem(
+      icon: Icon(Icons.add_circle_outline_rounded),
+      activeIcon: Icon(Icons.add_circle_rounded),
+      label: 'Coins',
+    ), 
+    BottomNavigationBarItem(
       icon: Icon(Icons.chat_bubble_outline_rounded),
       activeIcon: Icon(Icons.chat_bubble_rounded),
       label: 'Chats',
