@@ -1,5 +1,6 @@
 // ignore_for_file: deprecated_member_use
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:senova_front/services/blueprint_service.dart';
 
@@ -56,6 +57,34 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
       final questionsResponse = results[0];
       final blueprintResponse = results[1];
+      if (kDebugMode) {
+        print('====================================');
+      }
+      if (kDebugMode) {
+        print('BLUEPRINT QUESTIONS API RESPONSE');
+      }
+      if (kDebugMode) {
+        print('TYPE: ${questionsResponse.runtimeType}');
+      }
+      if (kDebugMode) {
+        print('DATA: $questionsResponse');
+      }
+      if (kDebugMode) {
+        print('====================================');
+      }
+
+      if (kDebugMode) {
+        print('====================================');
+      }
+      if (kDebugMode) {
+        print('MY BLUEPRINT API RESPONSE');
+      }
+      if (kDebugMode) {
+        print('DATA: $blueprintResponse');
+      }
+      if (kDebugMode) {
+        print('====================================');
+      }
 
       final List<dynamic> questionList;
 
@@ -546,7 +575,6 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
@@ -559,163 +587,175 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 30,
-                height: 30,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: primaryColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Text(
-                  '${index + 1}',
-                  style: const TextStyle(
-                    color: primaryColor,
-                    fontWeight: FontWeight.bold,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: primaryColor.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Text(
+                      '${index + 1}',
+                      style: const TextStyle(
+                        color: primaryColor,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      questionText,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
               ),
 
-              const SizedBox(width: 12),
-
-              Expanded(
-                child: Text(
-                  questionText,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: textColor,
-                    height: 1.5,
+              if (isRequired) ...[
+                const SizedBox(height: 8),
+                const Padding(
+                  padding: EdgeInsets.only(left: 42),
+                  child: Text(
+                    'Required',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: primaryColor,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
-              ),
+              ],
+
+              const SizedBox(height: 14),
+
+              // SINGLE CHOICE
+              if (answerType == 'single')
+                ...options.map((option) {
+                  final value = _optionValue(option);
+                  final label = _optionLabel(option);
+
+                  if (value.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+
+                  return RadioListTile<String>(
+                    value: value,
+                    groupValue: _answers[questionId] is String
+                        ? _answers[questionId] as String
+                        : null,
+                    onChanged: (selected) {
+                      if (selected != null) {
+                        _selectSingleAnswer(questionId, selected);
+                      }
+                    },
+                    activeColor: primaryColor,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      label,
+                      style: const TextStyle(fontSize: 13, color: textColor),
+                    ),
+                  );
+                }),
+
+              // MULTIPLE CHOICE
+              if (answerType == 'multiple')
+                ...options.map((option) {
+                  final value = _optionValue(option);
+                  final label = _optionLabel(option);
+
+                  if (value.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+
+                  final current = _answers[questionId];
+
+                  final selectedOptions = current is List
+                      ? current.map((e) => e.toString()).toList()
+                      : <String>[];
+
+                  return CheckboxListTile(
+                    value: selectedOptions.contains(value),
+                    onChanged: (selected) {
+                      _toggleMultipleAnswer(
+                        questionId,
+                        value,
+                        selected ?? false,
+                      );
+                    },
+                    activeColor: primaryColor,
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    dense: true,
+                    title: Text(
+                      label,
+                      style: const TextStyle(fontSize: 13, color: textColor),
+                    ),
+                  );
+                }),
+
+              // TEXT ANSWER
+              if (answerType == 'text')
+                TextFormField(
+                  key: ValueKey('text_$questionId'),
+                  initialValue: _answers[questionId] is String
+                      ? _answers[questionId] as String
+                      : '',
+                  maxLines: 4,
+                  maxLength: 2000,
+                  onChanged: (value) {
+                    _updateTextAnswer(questionId, value);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Write your answer here...',
+                    hintStyle: TextStyle(
+                      color: Colors.grey.shade400,
+                      fontSize: 13,
+                    ),
+                    filled: true,
+                    fillColor: backgroundColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.grey.shade200),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: primaryColor),
+                    ),
+                  ),
+                ),
+
+              if (!['single', 'multiple', 'text'].contains(answerType))
+                Text(
+                  'Unsupported answer type: $answerType',
+                  style: const TextStyle(color: Colors.red, fontSize: 12),
+                ),
             ],
           ),
-
-          if (isRequired) ...[
-            const SizedBox(height: 8),
-
-            const Padding(
-              padding: EdgeInsets.only(left: 42),
-              child: Text(
-                'Required',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: primaryColor,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-
-          const SizedBox(height: 14),
-
-          // SINGLE CHOICE
-          if (answerType == 'single')
-            ...options.map((option) {
-              final value = _optionValue(option);
-              final label = _optionLabel(option);
-
-              if (value.isEmpty) {
-                return const SizedBox.shrink();
-              }
-
-              return RadioListTile<String>(
-                value: value,
-                groupValue: _answers[questionId] is String
-                    ? _answers[questionId] as String
-                    : null,
-                onChanged: (selected) {
-                  if (selected != null) {
-                    _selectSingleAnswer(questionId, selected);
-                  }
-                },
-                activeColor: primaryColor,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  label,
-                  style: const TextStyle(fontSize: 13, color: textColor),
-                ),
-              );
-            }),
-
-          // MULTIPLE CHOICE
-          if (answerType == 'multiple')
-            ...options.map((option) {
-              final value = _optionValue(option);
-              final label = _optionLabel(option);
-
-              if (value.isEmpty) {
-                return const SizedBox.shrink();
-              }
-
-              final current = _answers[questionId];
-
-              final selectedOptions = current is List
-                  ? current.map((e) => e.toString()).toList()
-                  : <String>[];
-
-              return CheckboxListTile(
-                value: selectedOptions.contains(value),
-                onChanged: (selected) {
-                  _toggleMultipleAnswer(questionId, value, selected ?? false);
-                },
-                activeColor: primaryColor,
-                contentPadding: EdgeInsets.zero,
-                controlAffinity: ListTileControlAffinity.leading,
-                dense: true,
-                title: Text(
-                  label,
-                  style: const TextStyle(fontSize: 13, color: textColor),
-                ),
-              );
-            }),
-
-          // TEXT ANSWER
-          if (answerType == 'text')
-            TextFormField(
-              key: ValueKey('text_$questionId'),
-              initialValue: _answers[questionId] is String
-                  ? _answers[questionId] as String
-                  : '',
-              maxLines: 4,
-              maxLength: 2000,
-              onChanged: (value) {
-                _updateTextAnswer(questionId, value);
-              },
-              decoration: InputDecoration(
-                hintText: 'Write your answer here...',
-                hintStyle: TextStyle(color: Colors.grey.shade400, fontSize: 13),
-                filled: true,
-                fillColor: backgroundColor,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.grey.shade200),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: primaryColor),
-                ),
-              ),
-            ),
-
-          if (!['single', 'multiple', 'text'].contains(answerType))
-            Text(
-              'Unsupported answer type: $answerType',
-              style: const TextStyle(color: Colors.red, fontSize: 12),
-            ),
-        ],
+        ),
       ),
     );
   }
