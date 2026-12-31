@@ -3,7 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:senova_front/screens/authentications/login_screen.dart';
 import 'package:senova_front/screens/coins/coins_store_screen.dart';
+import 'package:senova_front/services/api_service.dart';
 import 'package:senova_front/services/auth_service.dart';
+import 'package:senova_front/services/discovery_service.dart';
 import 'package:senova_front/widgets/senova_bottom_nav.dart';
 
 const Color senovaPurple = Color(0xFF5420A8);
@@ -24,58 +26,56 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentCoins = 250;
   int profileIndex = 0;
 
-  final List<DiscoverProfile> profiles = [
-    DiscoverProfile(
-      name: 'Sophia',
-      age: 24,
-      location: 'Lagos, Nigeria',
-      distance: '2 km away',
-      occupation: 'Fashion Designer',
-      bio: 'Love travelling, good conversations, music and discovering beautiful places.',
-      image: 'https://i.pravatar.cc/800?img=47',
-      verified: true,
-      interests: ['Travel', 'Music', 'Fashion', 'Food'],
-    ),
-    DiscoverProfile(
-      name: 'Olivia',
-      age: 26,
-      location: 'Abuja, Nigeria',
-      distance: '5 km away',
-      occupation: 'Entrepreneur',
-      bio: 'Building dreams, enjoying life and looking for someone genuine.',
-      image: 'https://i.pravatar.cc/800?img=44',
-      verified: true,
-      interests: ['Business', 'Movies', 'Fitness'],
-    ),
-    DiscoverProfile(
-      name: 'Amelia',
-      age: 23,
-      location: 'Lekki, Lagos',
-      distance: '3 km away',
-      occupation: 'Photographer',
-      bio: 'I enjoy photography, sunsets, adventures and meaningful connections.',
-      image: 'https://i.pravatar.cc/800?img=49',
-      verified: false,
-      interests: ['Photography', 'Art', 'Travel'],
-    ),
-    DiscoverProfile(
-      name: 'Isabella',
-      age: 25,
-      location: 'Ikeja, Lagos',
-      distance: '7 km away',
-      occupation: 'Medical Professional',
-      bio: 'Positive energy, laughter and genuine friendship are my thing.',
-      image: 'https://i.pravatar.cc/800?img=45',
-      verified: true,
-      interests: ['Reading', 'Fitness', 'Music'],
-    ),
-  ];
+  List<DiscoverProfile> profiles = [];
+
+  bool isLoadingProfiles = true;
+  bool isSubmittingAction = false;
+
+  String? discoveryError;
 
   DiscoverProfile get currentProfile => profiles[profileIndex];
 
   String get firstName {
     final value = widget.username.trim();
     return value.isEmpty ? 'there' : value.split(' ').first;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfiles();
+  }
+
+  // LOAD PROFILES FROM DJANGO
+  Future<void> _loadProfiles() async {
+    setState(() {
+      isLoadingProfiles = true;
+      discoveryError = null;
+    });
+
+    try {
+      final data = await DiscoveryService.getProfiles();
+
+      if (!mounted) return;
+
+      setState(() {
+        profiles = data
+            .map((json) => DiscoverProfile.fromJson(json))
+            .where((profile) => profile.id.isNotEmpty)
+            .toList();
+
+        profileIndex = 0;
+        isLoadingProfiles = false;
+        discoveryError = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoadingProfiles = false;
+        discoveryError = e.toString();
+      });
+    }
   }
 
   Future<void> _logout() async {
@@ -90,28 +90,84 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _nextProfile() {
+  // LIKE PROFILE USING DJANGO API
+  Future<void> _likeProfile([DiscoverProfile? selectedProfile]) async {
+    if (isSubmittingAction) return;
+
+    if (profiles.isEmpty) return;
+
+    final profile = selectedProfile ?? currentProfile;
+
     setState(() {
-      profileIndex = (profileIndex + 1) % profiles.length;
+      isSubmittingAction = true;
     });
+
+    try {
+      final response = await ApiService.post(
+        '/api/senova/profiles/${profile.id}/like/',
+        {},
+        authenticated: true,
+      );
+
+      if (!mounted) return;
+
+      final isMatch = response is Map && response['is_match'] == true;
+
+      setState(() {
+        profiles.removeWhere((item) => item.id == profile.id);
+
+        if (profileIndex >= profiles.length && profiles.isNotEmpty) {
+          profileIndex = profiles.length - 1;
+        }
+
+        if (profiles.isEmpty) {
+          profileIndex = 0;
+        }
+
+        isSubmittingAction = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isMatch
+                ? "It's a match with ${profile.name}! ❤️"
+                : 'You liked ${profile.name} ❤️',
+          ),
+          backgroundColor: senovaPurple,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isSubmittingAction = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Could not send like: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
-  void _likeProfile() {
-    final name = currentProfile.name;
+  // TEMPORARY PASS ACTION
+  // This does not save a pass to Django yet.
+  void _passProfile() {
+    if (profiles.isEmpty || isSubmittingAction) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('You liked $name ❤️'),
-        backgroundColor: senovaPurple,
+      const SnackBar(
+        content: Text(
+          'Pass will be connected when the backend endpoint is ready.',
+        ),
         behavior: SnackBarBehavior.floating,
       ),
     );
-
-    _nextProfile();
-  }
-
-  void _passProfile() {
-    _nextProfile();
   }
 
   void _openCoinsStore() {
@@ -128,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
+      builder: (sheetContext) {
         return Container(
           padding: const EdgeInsets.fromLTRB(22, 12, 22, 30),
           decoration: const BoxDecoration(
@@ -151,11 +207,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
+
                 Row(
                   children: [
                     CircleAvatar(
                       radius: 35,
-                      backgroundImage: NetworkImage(profile.image),
+                      backgroundColor: const Color(0xFFEDE5F8),
+                      backgroundImage: profile.image.isNotEmpty
+                          ? NetworkImage(profile.image)
+                          : null,
+                      child: profile.image.isEmpty
+                          ? const Icon(
+                              Icons.person,
+                              color: senovaPurple,
+                              size: 35,
+                            )
+                          : null,
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -166,7 +233,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             children: [
                               Flexible(
                                 child: Text(
-                                  '${profile.name}, ${profile.age}',
+                                  profile.age > 0
+                                      ? '${profile.name}, ${profile.age}'
+                                      : profile.name,
                                   style: const TextStyle(
                                     fontSize: 20,
                                     fontWeight: FontWeight.w900,
@@ -193,21 +262,25 @@ class _HomeScreenState extends State<HomeScreen> {
                               fontSize: 13,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            profile.occupation,
-                            style: const TextStyle(
-                              color: senovaPurple,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                          if (profile.occupation.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              profile.occupation,
+                              style: const TextStyle(
+                                color: senovaPurple,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
+
                 const SizedBox(height: 22),
+
                 const Text(
                   'About me',
                   style: TextStyle(
@@ -218,56 +291,63 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  profile.bio,
+                  profile.bio.isEmpty ? 'No bio available.' : profile.bio,
                   style: const TextStyle(
                     color: Colors.black54,
                     fontSize: 13,
                     height: 1.6,
                   ),
                 ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Interests',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: senovaDark,
+
+                if (profile.interests.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Interests',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: senovaDark,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: profile.interests.map((interest) {
-                    return Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 13,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF0E8FA),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        interest,
-                        style: const TextStyle(
-                          color: senovaPurple,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: profile.interests.map((interest) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 13,
+                          vertical: 9,
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0E8FA),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          interest,
+                          style: const TextStyle(
+                            color: senovaPurple,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+
                 const SizedBox(height: 25),
+
                 SizedBox(
                   width: double.infinity,
                   height: 52,
                   child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      _likeProfile();
-                    },
+                    onPressed: isSubmittingAction
+                        ? null
+                        : () {
+                            Navigator.pop(sheetContext);
+                            _likeProfile(profile);
+                          },
                     icon: const Icon(Icons.favorite_rounded),
                     label: const Text('Like Profile'),
                     style: ElevatedButton.styleFrom(
@@ -320,7 +400,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: senovaBackground,
-
       body: SafeArea(
         child: Column(
           children: [
@@ -334,9 +413,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     _buildDiscoverHeading(),
                     const SizedBox(height: 16),
-                    _buildProfileCard(),
-                    const SizedBox(height: 18),
-                    _buildActionButtons(),
+
+                    _buildDiscoveryContent(),
+
                     const SizedBox(height: 20),
                     _buildSafetyNote(),
                   ],
@@ -346,12 +425,139 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ),
-
-      // SENOVA BOTTOM NAVIGATION
       bottomNavigationBar: SenovaBottomNav(
         currentIndex: currentIndex,
         onTap: _onBottomNavigation,
       ),
+    );
+  }
+
+  // DISCOVERY LOADING, ERROR, EMPTY AND PROFILE STATES
+  Widget _buildDiscoveryContent() {
+    if (isLoadingProfiles) {
+      return Container(
+        height: 470,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+        ),
+        child: const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(color: senovaPurple),
+              SizedBox(height: 15),
+              Text(
+                'Finding amazing people...',
+                style: TextStyle(
+                  color: senovaDark,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (discoveryError != null) {
+      return Container(
+        height: 350,
+        width: double.infinity,
+        padding: const EdgeInsets.all(25),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.cloud_off_rounded, color: senovaPurple, size: 55),
+            const SizedBox(height: 15),
+            const Text(
+              'Unable to load profiles',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: senovaDark,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              discoveryError!,
+              textAlign: TextAlign.center,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton.icon(
+              onPressed: _loadProfiles,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Try again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: senovaPurple,
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (profiles.isEmpty) {
+      return Container(
+        height: 350,
+        width: double.infinity,
+        padding: const EdgeInsets.all(25),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(25),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.people_outline_rounded,
+              color: senovaPurple,
+              size: 60,
+            ),
+            const SizedBox(height: 15),
+            const Text(
+              'No profiles available right now',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: senovaDark,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Check back later for new people to discover.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, fontSize: 12),
+            ),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: _loadProfiles,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh'),
+              style: OutlinedButton.styleFrom(foregroundColor: senovaPurple),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        _buildProfileCard(),
+        const SizedBox(height: 18),
+        _buildActionButtons(),
+      ],
     );
   }
 
@@ -445,9 +651,7 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(14),
             ),
             child: IconButton(
-              onPressed: () {
-                _showComingSoon('Filters');
-              },
+              onPressed: () => _showComingSoon('Filters'),
               icon: const Icon(Icons.tune_rounded, color: senovaPurple),
             ),
           ),
@@ -470,7 +674,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         Text(
-          '${profiles.length} people',
+          isLoadingProfiles ? 'Loading...' : '${profiles.length} people',
           style: const TextStyle(
             color: Colors.black45,
             fontSize: 11,
@@ -504,15 +708,21 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.network(
-              profile.image,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) {
-                return const Center(
-                  child: Icon(Icons.person, color: Colors.white, size: 100),
-                );
-              },
-            ),
+            if (profile.image.isNotEmpty)
+              Image.network(
+                profile.image,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) {
+                  return const Center(
+                    child: Icon(Icons.person, color: Colors.white, size: 100),
+                  );
+                },
+              )
+            else
+              const Center(
+                child: Icon(Icons.person, color: Colors.white, size: 100),
+              ),
+
             Container(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
@@ -527,6 +737,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+
             Positioned(
               top: 17,
               left: 16,
@@ -556,6 +767,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+
             Positioned(
               top: 17,
               right: 16,
@@ -572,6 +784,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ),
+
             Positioned(
               left: 19,
               right: 19,
@@ -583,7 +796,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Flexible(
                         child: Text(
-                          '${profile.name}, ${profile.age}',
+                          profile.age > 0
+                              ? '${profile.name}, ${profile.age}'
+                              : profile.name,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 29,
@@ -601,69 +816,86 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const Icon(
-                        Icons.location_on_rounded,
-                        color: Colors.white70,
-                        size: 16,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${profile.location} · ${profile.distance}',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
+
+                  if (profile.location.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.location_on_rounded,
+                          color: Colors.white70,
+                          size: 16,
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    profile.occupation,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    profile.bio,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: profile.interests.take(3).map((interest) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          interest,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            profile.distance.isEmpty
+                                ? profile.location
+                                : '${profile.location} · ${profile.distance}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
-                      );
-                    }).toList(),
-                  ),
+                      ],
+                    ),
+                  ],
+
+                  if (profile.occupation.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      profile.occupation,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+
+                  if (profile.bio.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Text(
+                      profile.bio,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+
+                  if (profile.interests.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: profile.interests.take(3).map((interest) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            interest,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+
                   const SizedBox(height: 12),
                   const Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -706,7 +938,7 @@ class _HomeScreenState extends State<HomeScreen> {
           color: senovaPurple,
           iconColor: Colors.white,
           size: 68,
-          onTap: _likeProfile,
+          onTap: isSubmittingAction ? null : _likeProfile,
         ),
         const SizedBox(width: 25),
         _actionButton(
@@ -717,7 +949,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Super Like will be connected soon.'),
+                content: Text(
+                  'Super Like will be connected when the backend is ready.',
+                ),
               ),
             );
           },
@@ -731,25 +965,28 @@ class _HomeScreenState extends State<HomeScreen> {
     required Color color,
     required Color iconColor,
     required double size,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        height: size,
-        width: size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.07),
-              blurRadius: 12,
-              offset: const Offset(0, 5),
-            ),
-          ],
+      child: Opacity(
+        opacity: onTap == null ? 0.5 : 1,
+        child: Container(
+          height: size,
+          width: size,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.07),
+                blurRadius: 12,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Icon(icon, color: iconColor, size: 29),
         ),
-        child: Icon(icon, color: iconColor, size: 29),
       ),
     );
   }
@@ -777,7 +1014,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// DISCOVERY PROFILE MODEL
 class DiscoverProfile {
+  final String id;
   final String name;
   final int age;
   final String location;
@@ -789,6 +1028,7 @@ class DiscoverProfile {
   final List<String> interests;
 
   const DiscoverProfile({
+    required this.id,
     required this.name,
     required this.age,
     required this.location,
@@ -799,4 +1039,56 @@ class DiscoverProfile {
     required this.verified,
     required this.interests,
   });
+
+  factory DiscoverProfile.fromJson(Map<String, dynamic> json) {
+    final photos = json['photos'] is List ? json['photos'] as List : [];
+
+    String imageUrl = '';
+
+    for (final photo in photos) {
+      if (photo is Map && photo['is_primary'] == true) {
+        imageUrl = photo['image']?.toString() ?? '';
+        break;
+      }
+    }
+
+    if (imageUrl.isEmpty && photos.isNotEmpty) {
+      final firstPhoto = photos.first;
+
+      if (firstPhoto is Map) {
+        imageUrl = firstPhoto['image']?.toString() ?? '';
+      }
+    }
+
+    final rawInterests = json['interests'] is List
+        ? json['interests'] as List
+        : [];
+
+    final interests = rawInterests
+        .whereType<Map>()
+        .map((item) => item['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+
+    final city = json['city']?.toString() ?? '';
+    final state = json['state']?.toString() ?? '';
+
+    final location = [
+      city,
+      state,
+    ].where((value) => value.isNotEmpty).join(', ');
+
+    return DiscoverProfile(
+      id: json['id']?.toString() ?? '',
+      name: json['display_name']?.toString() ?? 'Senova Member',
+      age: (json['age'] as num?)?.toInt() ?? 0,
+      location: location.isEmpty ? 'Location unavailable' : location,
+      distance: '',
+      occupation: json['occupation']?.toString() ?? '',
+      bio: json['bio']?.toString() ?? '',
+      image: imageUrl,
+      verified: json['is_verified'] == true,
+      interests: interests,
+    );
+  }
 }
