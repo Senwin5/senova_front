@@ -422,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hello, $firstName 👋',
+                  'Hi, $firstName',
                   style: const TextStyle(
                     color: senovaDark,
                     fontSize: 21,

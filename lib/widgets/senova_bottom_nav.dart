@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class SenovaBottomNav extends StatelessWidget {
@@ -28,7 +27,7 @@ class SenovaBottomNav extends StatelessWidget {
       icon: Icon(Icons.add_circle_outline_rounded),
       activeIcon: Icon(Icons.add_circle_rounded),
       label: 'Coins',
-    ), 
+    ),
     BottomNavigationBarItem(
       icon: Icon(Icons.chat_bubble_outline_rounded),
       activeIcon: Icon(Icons.chat_bubble_rounded),
@@ -37,7 +36,7 @@ class SenovaBottomNav extends StatelessWidget {
     BottomNavigationBarItem(
       icon: Icon(Icons.person_outline_rounded),
       activeIcon: Icon(Icons.person_rounded),
-      label: 'Profile',
+      label: 'Settings',
     ),
   ];
 

@@ -260,6 +260,8 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
             final blueprint = blueprintSnapshot.data ?? {};
             final blueprintComplete = blueprint['is_completed'] == true;
+            debugPrint('MY BLUEPRINT DATA: $blueprint');
+            debugPrint('IS BLUEPRINT COMPLETE: $blueprintComplete');
 
             if (!blueprintComplete) {
               return BlueprintScreen(

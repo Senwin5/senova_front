@@ -32,8 +32,6 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
   // Question ID -> Answer
   final Map<String, dynamic> _answers = {};
 
-  Map<String, dynamic> _blueprintData = {};
-
   @override
   void initState() {
     super.initState();
@@ -122,6 +120,8 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
         }
       }
 
+      final alreadyCompleted = blueprint['is_completed'] == true;
+
       if (!mounted) return;
 
       setState(() {
@@ -131,10 +131,18 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
           ..clear()
           ..addAll(savedAnswers);
 
-        _blueprintData = blueprint;
-
         _isLoading = false;
       });
+
+      // If the user already completed the Blueprint,
+      // automatically continue to the next onboarding screen.
+      if (alreadyCompleted && widget.requiredForOnboarding) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            widget.onCompleted?.call();
+          }
+        });
+      }
     } catch (e) {
       if (!mounted) return;
 
@@ -292,6 +300,24 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
   Future<void> _saveBlueprint() async {
     if (_isSaving) return;
 
+    // Check that every required question has been answered.
+    final unansweredQuestions = _questions.where((question) {
+      return question['is_required'] == true && !_isAnswered(question);
+    }).toList();
+
+    if (unansweredQuestions.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Please answer all required questions. '
+            '${unansweredQuestions.length} remaining.',
+          ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+      return;
+    }
+
     final List<Map<String, dynamic>> answersToSave = [];
 
     for (final question in _questions) {
@@ -319,9 +345,8 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
     if (answersToSave.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please answer at least one question.')),
+        const SnackBar(content: Text('Please answer the required questions.')),
       );
-
       return;
     }
 
@@ -330,23 +355,20 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
     });
 
     try {
-      final response = await BlueprintService.saveAnswers(
-        answers: answersToSave,
-      );
+      await BlueprintService.saveAnswers(answers: answersToSave);
+
+      // Fetch the latest saved Blueprint from the backend.
+      final latestBlueprint = await BlueprintService.getMyBlueprint();
 
       if (!mounted) return;
 
-      if (response is Map) {
-        final blueprint = response['blueprint'];
+      final latestData = latestBlueprint is Map
+          ? Map<String, dynamic>.from(latestBlueprint)
+          : <String, dynamic>{};
 
-        if (blueprint is Map) {
-          setState(() {
-            _blueprintData = Map<String, dynamic>.from(blueprint);
-          });
-        }
-      }
+      setState(() {});
 
-      final isCompleted = response is Map && response['is_completed'] == true;
+      final isCompleted = latestData['is_completed'] == true;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -359,6 +381,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
           duration: const Duration(seconds: 3),
         ),
       );
+
       if (isCompleted && widget.requiredForOnboarding) {
         widget.onCompleted?.call();
       }
@@ -447,11 +470,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
   // ==========================================
 
   Widget _buildProgress() {
-    final serverPercentage = _blueprintData['completion_percentage'];
-
-    final percentage = serverPercentage is num
-        ? serverPercentage.toInt()
-        : (_progress * 100).round();
+    final percentage = (_progress * 100).round();
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -860,88 +879,92 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
   @override
   Widget build(BuildContext context) {
-  return PopScope(
-    canPop: !widget.requiredForOnboarding,
-    child: Scaffold(
-      backgroundColor: backgroundColor,
-
-      appBar: AppBar(
+    return PopScope(
+      canPop: !widget.requiredForOnboarding,
+      child: Scaffold(
         backgroundColor: backgroundColor,
-        elevation: 0,
-        centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            color: textColor,
-            size: 20,
+
+        appBar: AppBar(
+          backgroundColor: backgroundColor,
+          elevation: 0,
+          automaticallyImplyLeading: false,
+          leading: widget.requiredForOnboarding
+              ? null
+              : IconButton(
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new,
+                    color: textColor,
+                    size: 20,
+                  ),
+                  onPressed: () => Navigator.pop(context),
+                ),
+          title: const Text(
+            'Connection Blueprint',
+            style: TextStyle(
+              color: textColor,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
-          onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Connection Blueprint',
-          style: TextStyle(
-            color: textColor,
-            fontSize: 17,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ),
 
-      body: _isLoading
-          ? _buildLoading()
-          : _errorMessage != null
-          ? _buildError()
-          : _questions.isEmpty
-          ? const Center(child: Text('No Blueprint questions available yet.'))
-          : RefreshIndicator(
-              color: primaryColor,
-              onRefresh: _loadBlueprint,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
-                children: [
-                  _buildIntroduction(),
+        body: _isLoading
+            ? _buildLoading()
+            : _errorMessage != null
+            ? _buildError()
+            : _questions.isEmpty
+            ? const Center(child: Text('No Blueprint questions available yet.'))
+            : RefreshIndicator(
+                color: primaryColor,
+                onRefresh: _loadBlueprint,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 30),
+                  children: [
+                    _buildIntroduction(),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _buildProgress(),
+                    _buildProgress(),
 
-                  ..._groupedQuestions.entries.toList().asMap().entries.map((
-                    entry,
-                  ) {
-                    final index = entry.key;
-                    final category = entry.value.key;
-                    final questions = entry.value.value;
+                    ..._groupedQuestions.entries.toList().asMap().entries.map((
+                      entry,
+                    ) {
+                      final index = entry.key;
+                      final category = entry.value.key;
+                      final questions = entry.value.value;
 
-                    final startIndex = _groupedQuestions.entries
-                        .take(index)
-                        .fold<int>(
-                          0,
-                          (total, item) => total + item.value.length,
-                        );
+                      final startIndex = _groupedQuestions.entries
+                          .take(index)
+                          .fold<int>(
+                            0,
+                            (total, item) => total + item.value.length,
+                          );
 
-                    return _buildCategory(category, questions, startIndex);
-                  }),
+                      return _buildCategory(category, questions, startIndex);
+                    }),
 
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 20),
 
-                  _buildSaveButton(),
+                    _buildSaveButton(),
 
-                  const SizedBox(height: 15),
+                    const SizedBox(height: 15),
 
-                  Center(
-                    child: Text(
-                      'You can save your progress and return later.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
+                    Center(
+                      child: Text(
+                        widget.requiredForOnboarding
+                            ? 'Complete all required questions to continue to Senova.'
+                            : 'Your answers are saved securely to your Blueprint.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-    ),
+      ),
     );
   }
 }
