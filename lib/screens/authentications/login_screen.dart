@@ -1,6 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:senova_front/screens/authentications/complete_profile_screen.dart';
 import 'package:senova_front/services/auth_service.dart';
 
 import 'register_screen.dart';
@@ -34,20 +35,36 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  void _continueAfterLogin(dynamic response) {
+    final userData = response is Map ? response['user'] : null;
+
+    final dateOfBirth = userData is Map ? userData['date_of_birth'] : null;
+
+    if (dateOfBirth == null || dateOfBirth.toString().isEmpty) {
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(builder: (_) => const CompleteProfileScreen()),
+        (route) => false,
+      );
+    } else {
+      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
+    }
+  }
+
   Future<void> _login() async {
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _loading = true);
 
     try {
-      await AuthService.login(
+      final response = await AuthService.login(
         email: _email.text.trim(),
         password: _password.text,
       );
 
       if (!mounted) return;
 
-      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
+      _continueAfterLogin(response);
     } catch (e) {
       if (!mounted) return;
 
@@ -71,11 +88,11 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _googleLoading = true);
 
     try {
-      await AuthService.loginWithGoogle();
+      final response = await AuthService.loginWithGoogle();
 
       if (!mounted) return;
 
-      Navigator.pushNamedAndRemoveUntil(context, '/auth', (route) => false);
+      _continueAfterLogin(response);
     } catch (e) {
       if (!mounted) return;
 

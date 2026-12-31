@@ -22,10 +22,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _username = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _confirmPassword = TextEditingController();
+  //final _confirmPassword = TextEditingController();
+  DateTime? _dateOfBirth;
 
   bool _obscurePassword = true;
-  bool _obscureConfirm = true;
   bool _loading = false;
   bool _googleLoading = false;
 
@@ -34,8 +34,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
     _username.dispose();
     _email.dispose();
     _password.dispose();
-    _confirmPassword.dispose();
     super.dispose();
+  }
+
+  Future<void> _selectDateOfBirth() async {
+    final today = DateTime.now();
+
+    final maximumDate = DateTime(today.year - 18, today.month, today.day);
+
+    final selectedDate = await showDatePicker(
+      context: context,
+      initialDate: maximumDate,
+      firstDate: DateTime(1920),
+      lastDate: maximumDate,
+      helpText: 'Select your date of birth',
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: senovaPurple,
+              onPrimary: Colors.white,
+              surface: Colors.white,
+              onSurface: Color(0xFF241B35),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (selectedDate != null) {
+      setState(() {
+        _dateOfBirth = selectedDate;
+      });
+    }
   }
 
   Future<void> _register() async {
@@ -49,7 +81,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         username: _username.text.trim(),
         email: _email.text.trim(),
         password: _password.text,
-        passwordConfirmation: _confirmPassword.text,
+        passwordConfirmation: _password.text,
+        dateOfBirth: _dateOfBirth!.toIso8601String().split('T').first,
       );
 
       if (!mounted) return;
@@ -149,7 +182,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'SENOVA',
+                              'Create Account',
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 20,
@@ -158,7 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                             ),
                             Text(
-                              'Connect. Chat. Call. Earn.',
+                              'Enter your details to get started.',
                               style: TextStyle(
                                 color: Colors.white70,
                                 fontSize: 11,
@@ -168,24 +201,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 32),
-                    const Text(
-                      'Join the SENOVA community',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Create your account and start meeting amazing people.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        height: 1.5,
-                        fontSize: 13,
-                      ),
-                    ),
+
                     const SizedBox(height: 22),
                     Row(
                       children: [
@@ -208,23 +224,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Create Account',
-                        style: TextStyle(
-                          fontSize: 23,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF241B35),
-                        ),
-                      ),
-                      const SizedBox(height: 7),
-                      const Text(
-                        'Enter your details to get started.',
-                        style: TextStyle(
-                          color: Color(0xFF88818F),
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 25),
+                      const SizedBox(height: 15),
 
                       _fieldLabel('Username'),
                       const SizedBox(height: 8),
@@ -245,6 +245,60 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         icon: Icons.email_outlined,
                         keyboardType: TextInputType.emailAddress,
                         validator: _validateEmail,
+                      ),
+
+                      const SizedBox(height: 19),
+
+                      // DATE OF BIRTH
+                      _fieldLabel('Date of birth'),
+                      const SizedBox(height: 8),
+
+                      FormField<DateTime>(
+                        validator: (_) {
+                          if (_dateOfBirth == null) {
+                            return 'Please select your date of birth';
+                          }
+                          return null;
+                        },
+                        builder: (field) {
+                          return InkWell(
+                            onTap: _selectDateOfBirth,
+                            borderRadius: BorderRadius.circular(15),
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                hintText: 'Select your date of birth',
+                                prefixIcon: const Icon(
+                                  Icons.calendar_month_outlined,
+                                  color: senovaPurple,
+                                ),
+                                filled: true,
+                                fillColor: Colors.white,
+                                errorText: field.errorText,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(15),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(15),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE8E0F0),
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                _dateOfBirth == null
+                                    ? 'Select your date of birth'
+                                    : '${_dateOfBirth!.day.toString().padLeft(2, '0')}/'
+                                          '${_dateOfBirth!.month.toString().padLeft(2, '0')}/'
+                                          '${_dateOfBirth!.year}',
+                                style: TextStyle(
+                                  color: _dateOfBirth == null
+                                      ? Colors.grey
+                                      : const Color(0xFF241B35),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 19),
@@ -274,38 +328,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           }
                           if (v.length < 8) {
                             return 'Use at least 8 characters';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 19),
-
-                      _fieldLabel('Confirm password'),
-                      const SizedBox(height: 8),
-                      _input(
-                        controller: _confirmPassword,
-                        hint: 'Enter password again',
-                        icon: Icons.lock_reset_rounded,
-                        obscure: _obscureConfirm,
-                        suffix: IconButton(
-                          onPressed: () {
-                            setState(() {
-                              _obscureConfirm = !_obscureConfirm;
-                            });
-                          },
-                          icon: Icon(
-                            _obscureConfirm
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                        ),
-                        validator: (v) {
-                          if (v == null || v.isEmpty) {
-                            return 'Please confirm your password';
-                          }
-                          if (v != _password.text) {
-                            return 'Passwords do not match';
                           }
                           return null;
                         },

@@ -1,4 +1,4 @@
-
+import 'package:flutter/material.dart';
 import 'package:senova_front/services/api_service.dart';
 
 class DiscoveryService {
@@ -12,6 +12,11 @@ class DiscoveryService {
       '$endpoint?limit=$limit&offset=$offset',
       authenticated: true,
     );
+
+    debugPrint('========== DISCOVERY DEBUG ==========');
+    debugPrint('RESPONSE TYPE: ${response.runtimeType}');
+    debugPrint('RESPONSE DATA: $response');
+    debugPrint('=====================================');
 
     if (response is! Map) {
       throw Exception('Invalid discovery response from server.');

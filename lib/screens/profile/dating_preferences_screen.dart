@@ -293,32 +293,9 @@ class _DatingPreferencesScreenState extends State<DatingPreferencesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.13),
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.favorite_rounded, color: Colors.white, size: 13),
-                SizedBox(width: 7),
-                Text(
-                  'MAKE IT MEANINGFUL',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ],
-            ),
-          ),
           const SizedBox(height: 23),
           const Text(
-            'Your preferences,\nyour connections.',
+            'Your preferences,',
             style: TextStyle(
               color: Colors.white,
               fontSize: 27,
@@ -336,22 +313,6 @@ class _DatingPreferencesScreenState extends State<DatingPreferencesScreen> {
               fontSize: 13,
               height: 1.6,
             ),
-          ),
-          const SizedBox(height: 22),
-          Row(
-            children: [
-              const Icon(Icons.tune_rounded, color: Colors.white, size: 17),
-              const SizedBox(width: 8),
-              Text(
-                'PERSONALIZE YOUR DISCOVERY',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.9),
-                  fontSize: 10,
-                  letterSpacing: 1,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
           ),
         ],
       ),

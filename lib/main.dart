@@ -317,7 +317,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
             if (!preferencesComplete) {
               return DatingPreferencesScreen(
                 requiredForOnboarding: true,
-                onCompleted: _retry, 
+                onCompleted: _retry,
               );
             }
 

@@ -212,6 +212,13 @@ class AuthService {
     return response;
   }
 
+  // COMPLETE PROFILE: SAVE DATE OF BIRTH
+  static Future<dynamic> completeProfile({required String dateOfBirth}) async {
+    return await ApiService.patch('/api/accounts/profile/complete/', {
+      'date_of_birth': dateOfBirth,
+    });
+  }
+
   // GET ACCESS TOKEN
   static Future<String?> getAccessToken() async {
     return await _storage.read(key: _accessKey);
