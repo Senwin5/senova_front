@@ -1,42 +1,59 @@
-
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
 import 'package:senova_front/services/profile_service.dart';
 
 class DatingPreferencesScreen extends StatefulWidget {
-  const DatingPreferencesScreen({super.key});
+  final bool requiredForOnboarding;
+  final VoidCallback? onCompleted;
 
+  const DatingPreferencesScreen({
+    super.key,
+    this.requiredForOnboarding = false,
+    this.onCompleted,
+  });
   @override
   State<DatingPreferencesScreen> createState() =>
       _DatingPreferencesScreenState();
 }
 
-class _DatingPreferencesScreenState
-    extends State<DatingPreferencesScreen> {
+class _DatingPreferencesScreenState extends State<DatingPreferencesScreen> {
   static const purple = Color(0xFF5426A8);
 
-  String _interestedIn = 'everyone';
-  String _preferredHeight = 'any';
-  int _minAge = 18;
-  int _maxAge = 35;
-  double _distance = 50;
-  List<String> _complexions = [];
-
-  bool _loading = true;
-  bool _saving = false;
-
-  final Map<String, String> _complexionLabels = {
+  static const Map<String, String> complexionLabels = {
     'fair': 'Fair',
     'light': 'Light',
     'brown': 'Brown',
     'dark': 'Dark',
   };
 
+  String _interestedIn = 'everyone';
+  String _preferredHeight = 'any';
+
+  int _minAge = 18;
+  int _maxAge = 35;
+
+  double _distance = 50;
+
+  List<String> _complexions = [];
+
+  bool _loading = true;
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  int _toInt(dynamic value, int fallback) {
+    if (value is num) return value.toInt();
+
+    return int.tryParse(value?.toString() ?? '') ?? fallback;
+  }
+
+  String _validChoice(dynamic value, List<String> allowed, String fallback) {
+    final result = value?.toString().trim().toLowerCase() ?? '';
+
+    return allowed.contains(result) ? result : fallback;
   }
 
   Future<void> _load() async {
@@ -45,45 +62,62 @@ class _DatingPreferencesScreenState
 
       if (!mounted) return;
 
+      final minAge = _toInt(data['min_age'], 18).clamp(18, 100);
+      final maxAge = _toInt(data['max_age'], 35).clamp(18, 100);
+
+      final values = data['preferred_complexions'];
+
+      final complexions = values is List
+          ? values
+                .map((value) => value.toString().toLowerCase())
+                .where((value) => complexionLabels.containsKey(value))
+                .toSet()
+                .toList()
+          : <String>[];
+
       setState(() {
-        _interestedIn = data['interested_in']?.toString() ?? 'everyone';
-        _preferredHeight =
-            data['preferred_height']?.toString() ?? 'any';
+        _interestedIn = _validChoice(data['interested_in'], [
+          'male',
+          'female',
+          'everyone',
+        ], 'everyone');
 
-        _minAge = _toInt(data['min_age'], 18);
-        _maxAge = _toInt(data['max_age'], 35);
-        _distance = _toInt(data['max_distance_km'], 50).toDouble();
+        _preferredHeight = _validChoice(data['preferred_height'], [
+          'any',
+          'short',
+          'average',
+          'tall',
+        ], 'any');
 
-        final values = data['preferred_complexions'];
+        _minAge = minAge;
+        _maxAge = maxAge < minAge ? minAge : maxAge;
 
-        _complexions = values is List
-            ? values.map((e) => e.toString()).toList()
-            : [];
+        _distance = _toInt(
+          data['max_distance_km'],
+          50,
+        ).clamp(1, 500).toDouble();
 
+        _complexions = complexions;
         _loading = false;
       });
     } catch (e) {
       if (!mounted) return;
+
       setState(() => _loading = false);
-      _message(e.toString());
+
+      _message(
+        'Could not load preferences. Default preferences are being used.',
+      );
     }
   }
 
-  int _toInt(dynamic value, int fallback) {
-    if (value is int) return value;
-    if (value is num) return value.toInt();
-    return int.tryParse(value?.toString() ?? '') ?? fallback;
-  }
-
   void _message(String value) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value)),
-    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
   Future<void> _save() async {
     if (_minAge > _maxAge) {
-      _message('Minimum age cannot be greater than maximum age.');
+      _message('Minimum age cannot exceed maximum age.');
       return;
     }
 
@@ -101,11 +135,19 @@ class _DatingPreferencesScreenState
 
       if (!mounted) return;
 
-      _message('Dating preferences saved.');
+      _message('Dating preferences saved successfully.');
+
+      if (widget.requiredForOnboarding) {
+        widget.onCompleted?.call();
+      }
     } catch (e) {
+      if (!mounted) return;
+
       _message(e.toString().replaceFirst('Exception: ', ''));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+      }
     }
   }
 
@@ -124,10 +166,7 @@ class _DatingPreferencesScreenState
         children: [
           Text(
             title,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 14),
           child,
@@ -136,9 +175,24 @@ class _DatingPreferencesScreenState
     );
   }
 
+  Widget _dropdown({
+    required String value,
+    required List<DropdownMenuItem<String>> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return DropdownButtonFormField<String>(
+      initialValue: value,
+      isExpanded: true,
+      items: items,
+      onChanged: onChanged,
+      decoration: const InputDecoration(border: OutlineInputBorder()),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFFF8F7FB),
       appBar: AppBar(
         title: const Text('Dating preferences'),
         backgroundColor: Colors.white,
@@ -151,33 +205,23 @@ class _DatingPreferencesScreenState
               children: [
                 const Text(
                   'Who would you like to meet?',
-                  style: TextStyle(
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Choose what matters to you. You can change these '
-                  'preferences later.',
+                  'Choose the people you would like to discover. '
+                  'You can change these preferences anytime.',
                   style: TextStyle(color: Colors.grey.shade600),
                 ),
                 const SizedBox(height: 20),
 
                 _section(
                   'Interested in',
-                  DropdownButtonFormField<String>(
-                    initialValue: _interestedIn,
-                    isExpanded: true,
+                  _dropdown(
+                    value: _interestedIn,
                     items: const [
-                      DropdownMenuItem(
-                        value: 'male',
-                        child: Text('Men'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'female',
-                        child: Text('Women'),
-                      ),
+                      DropdownMenuItem(value: 'male', child: Text('Men')),
+                      DropdownMenuItem(value: 'female', child: Text('Women')),
                       DropdownMenuItem(
                         value: 'everyone',
                         child: Text('Everyone'),
@@ -188,9 +232,6 @@ class _DatingPreferencesScreenState
                         setState(() => _interestedIn = value);
                       }
                     },
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
                   ),
                 ),
 
@@ -201,8 +242,8 @@ class _DatingPreferencesScreenState
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Minimum: $_minAge'),
-                          Text('Maximum: $_maxAge'),
+                          Text('Minimum: $_minAge years'),
+                          Text('Maximum: $_maxAge years'),
                         ],
                       ),
                       RangeSlider(
@@ -214,10 +255,7 @@ class _DatingPreferencesScreenState
                         max: 100,
                         divisions: 82,
                         activeColor: purple,
-                        labels: RangeLabels(
-                          '$_minAge',
-                          '$_maxAge',
-                        ),
+                        labels: RangeLabels('$_minAge', '$_maxAge'),
                         onChanged: (values) {
                           setState(() {
                             _minAge = values.start.round();
@@ -231,42 +269,29 @@ class _DatingPreferencesScreenState
 
                 _section(
                   'Preferred height',
-                  DropdownButtonFormField<String>(
+                  _dropdown(
                     value: _preferredHeight,
-                    isExpanded: true,
                     items: const [
-                      DropdownMenuItem(
-                        value: 'any',
-                        child: Text('Any height'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'short',
-                        child: Text('Short'),
-                      ),
+                      DropdownMenuItem(value: 'any', child: Text('Any height')),
+                      DropdownMenuItem(value: 'short', child: Text('Short')),
                       DropdownMenuItem(
                         value: 'average',
                         child: Text('Average'),
                       ),
-                      DropdownMenuItem(
-                        value: 'tall',
-                        child: Text('Tall'),
-                      ),
+                      DropdownMenuItem(value: 'tall', child: Text('Tall')),
                     ],
                     onChanged: (value) {
                       if (value != null) {
                         setState(() => _preferredHeight = value);
                       }
                     },
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                    ),
                   ),
                 ),
 
                 _section(
                   'Preferred complexion',
                   Column(
-                    children: _complexionLabels.entries.map((entry) {
+                    children: complexionLabels.entries.map((entry) {
                       return CheckboxListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(entry.value),
@@ -315,10 +340,18 @@ class _DatingPreferencesScreenState
                       foregroundColor: Colors.white,
                     ),
                     child: _saving
-                        ? const CircularProgressIndicator(
-                            color: Colors.white,
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(
+                              color: Colors.white,
+                              strokeWidth: 2,
+                            ),
                           )
-                        : const Text('Save preferences'),
+                        : const Text(
+                            'Save preferences',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
                   ),
                 ),
               ],

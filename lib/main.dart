@@ -193,6 +193,7 @@ class OnboardingGate extends StatefulWidget {
 
 class _OnboardingGateState extends State<OnboardingGate> {
   late Future<Map<String, dynamic>> _profileFuture;
+  Future<Map<String, dynamic>>? _preferencesFuture;
   Future<Map<String, dynamic>>? _blueprintFuture;
   late Future<String> _usernameFuture;
 
@@ -204,6 +205,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
 
   void _loadAccount() {
     _profileFuture = ProfileService.getProfile();
+    _preferencesFuture = null;
     _blueprintFuture = null;
     _usernameFuture = AuthService.getUsername();
   }
@@ -214,6 +216,50 @@ class _OnboardingGateState extends State<OnboardingGate> {
     setState(() {
       _loadAccount();
     });
+  }
+
+  Widget _buildBlueprintGate() {
+    _blueprintFuture ??= ProfileService.getBlueprint();
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _blueprintFuture!,
+      builder: (context, blueprintSnapshot) {
+        if (blueprintSnapshot.connectionState == ConnectionState.waiting) {
+          return const LoadingScreen();
+        }
+
+        if (blueprintSnapshot.hasError) {
+          return ErrorScreen(
+            message: blueprintSnapshot.error.toString(),
+            onRetry: _retry,
+          );
+        }
+
+        final blueprint = blueprintSnapshot.data ?? {};
+        final blueprintComplete = blueprint['is_completed'] == true;
+
+        debugPrint('MY BLUEPRINT DATA: $blueprint');
+        debugPrint('IS BLUEPRINT COMPLETE: $blueprintComplete');
+
+        if (!blueprintComplete) {
+          return BlueprintScreen(
+            requiredForOnboarding: true,
+            onCompleted: _retry,
+          );
+        }
+
+        return FutureBuilder<String>(
+          future: _usernameFuture,
+          builder: (context, usernameSnapshot) {
+            if (usernameSnapshot.connectionState == ConnectionState.waiting) {
+              return const LoadingScreen();
+            }
+
+            return HomeScreen(username: usernameSnapshot.data ?? 'User');
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -235,6 +281,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
         final profile = profileSnapshot.data ?? {};
         final profileComplete = profile['is_profile_complete'] == true;
 
+        // STEP 1: COMPLETE PROFILE
         if (!profileComplete) {
           return ProfileSetupRequiredScreen(
             profile: profile,
@@ -242,45 +289,40 @@ class _OnboardingGateState extends State<OnboardingGate> {
           );
         }
 
-        _blueprintFuture ??= ProfileService.getBlueprint();
+        // STEP 2: LOAD DATING PREFERENCES
+        _preferencesFuture ??= ProfileService.getPreferences();
 
         return FutureBuilder<Map<String, dynamic>>(
-          future: _blueprintFuture!,
-          builder: (context, blueprintSnapshot) {
-            if (blueprintSnapshot.connectionState == ConnectionState.waiting) {
+          future: _preferencesFuture!,
+          builder: (context, preferencesSnapshot) {
+            if (preferencesSnapshot.connectionState ==
+                ConnectionState.waiting) {
               return const LoadingScreen();
             }
 
-            if (blueprintSnapshot.hasError) {
+            if (preferencesSnapshot.hasError) {
               return ErrorScreen(
-                message: blueprintSnapshot.error.toString(),
+                message: preferencesSnapshot.error.toString(),
                 onRetry: _retry,
               );
             }
 
-            final blueprint = blueprintSnapshot.data ?? {};
-            final blueprintComplete = blueprint['is_completed'] == true;
-            debugPrint('MY BLUEPRINT DATA: $blueprint');
-            debugPrint('IS BLUEPRINT COMPLETE: $blueprintComplete');
+            final preferences = preferencesSnapshot.data ?? {};
 
-            if (!blueprintComplete) {
-              return BlueprintScreen(
+            final preferencesComplete = preferences['is_completed'] == true;
+
+            debugPrint('MY PREFERENCES DATA: $preferences');
+            debugPrint('PREFERENCES COMPLETE: $preferencesComplete');
+
+            if (!preferencesComplete) {
+              return DatingPreferencesScreen(
                 requiredForOnboarding: true,
                 onCompleted: _retry,
               );
             }
 
-            return FutureBuilder<String>(
-              future: _usernameFuture,
-              builder: (context, usernameSnapshot) {
-                if (usernameSnapshot.connectionState ==
-                    ConnectionState.waiting) {
-                  return const LoadingScreen();
-                }
-
-                return HomeScreen(username: usernameSnapshot.data ?? 'User');
-              },
-            );
+            // STEP 3: COMPLETE CONNECTION BLUEPRINT
+            return _buildBlueprintGate();
           },
         );
       },
