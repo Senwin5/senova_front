@@ -145,48 +145,46 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _openProfileChat(DiscoverProfile profile) {
-    final conversation = existingConversations[profile.id];
+  Future<void> _openProfileChat(DiscoverProfile profile) async {
+    try {
+      final response = await ApiService.post(
+        '/api/senova/chats/direct/${profile.id}/',
+        {},
+        authenticated: true,
+      );
 
-    if (conversation == null) {
+      if (!mounted) return;
+
+      if (response is! Map || response['conversation_id'] == null) {
+        throw Exception('Invalid conversation response from server.');
+      }
+
+      final conversationId = response['conversation_id'].toString();
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => IndividualChatScreen(
+            conversationId: conversationId,
+            userName: profile.name,
+            userImage: profile.image,
+            isVerified: profile.verified,
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            'You need to match with ${profile.name} before starting a conversation.',
-          ),
-          backgroundColor: senovaPurple,
+          content: Text('Unable to start conversation: $e'),
+          backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
       );
-
-      return;
     }
-
-    final conversationId = conversation['id']?.toString() ?? '';
-
-    if (conversationId.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conversation ID is unavailable.')),
-      );
-
-      return;
-    }
-
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => IndividualChatScreen(
-          conversationId: conversationId,
-          userName: profile.name,
-          userImage: profile.image,
-          isOnline: false,
-          isVerified: profile.verified,
-        ),
-      ),
-    );
   }
 
-  // LIKE PROFILE USING DJANGO API
   // LIKE PROFILE USING DJANGO API
   Future<void> _likeProfile([DiscoverProfile? selectedProfile]) async {
     if (isSubmittingAction) return;
@@ -917,7 +915,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildActionButtons() {
     final profile = currentProfile;
 
-    final hasConversation = existingConversations.containsKey(profile.id);
+    existingConversations.containsKey(profile.id);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 20),
@@ -937,9 +935,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _actionButton(
             icon: Icons.chat_bubble_rounded,
             color: Colors.white,
-            iconColor: hasConversation ? senovaPurple : Colors.grey.shade400,
+            iconColor: senovaPurple,
             size: 56,
-            onTap: isLoadingChats ? null : () => _openProfileChat(profile),
+            onTap: isSubmittingAction ? null : () => _openProfileChat(profile),
           ),
 
           // LIKE

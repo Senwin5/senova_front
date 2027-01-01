@@ -56,7 +56,6 @@ class ChatUser {
     final latestMessage = json['last_message'] is Map
         ? Map<String, dynamic>.from(json['last_message'])
         : <String, dynamic>{};
-
     return ChatUser(
       conversationId: json['id']?.toString() ?? '',
       name: profile['display_name']?.toString() ?? 'Unknown',
