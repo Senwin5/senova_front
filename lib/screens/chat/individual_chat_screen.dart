@@ -1,6 +1,13 @@
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:flutter/material.dart';
+import 'package:senova_front/services/api_service.dart';
+import 'package:senova_front/services/auth_service.dart';
 import 'package:senova_front/screens/calls/voice_call_screen.dart';
 import 'package:senova_front/screens/calls/video_call_screen.dart';
 
@@ -9,6 +16,7 @@ const Color senovaDark = Color(0xFF240052);
 const Color senovaBackground = Color(0xFFF8F5FC);
 
 class IndividualChatScreen extends StatefulWidget {
+  final String conversationId;
   final String userName;
   final String userImage;
   final bool isOnline;
@@ -16,6 +24,7 @@ class IndividualChatScreen extends StatefulWidget {
 
   const IndividualChatScreen({
     super.key,
+    required this.conversationId,
     this.userName = 'Sophia Williams',
     this.userImage = 'https://i.pravatar.cc/300?img=47',
     this.isOnline = true,
@@ -31,70 +40,363 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
 
   final ScrollController _scrollController = ScrollController();
 
-  final List<ChatMessage> _messages = [
-    ChatMessage(
-      text: 'Hey! How are you doing today? 😊',
-      time: '10:30 AM',
-      isMe: false,
-      isRead: true,
-    ),
-    ChatMessage(
-      text: 'I am doing great! How about you?',
-      time: '10:32 AM',
-      isMe: true,
-      isRead: true,
-    ),
-    ChatMessage(
-      text: 'I am good too. I was just thinking about you ❤️',
-      time: '10:33 AM',
-      isMe: false,
-      isRead: true,
-    ),
-    ChatMessage(
-      text: 'Really? That is so sweet of you!',
-      time: '10:35 AM',
-      isMe: true,
-      isRead: true,
-    ),
-    ChatMessage(
-      text: 'Yes! I would love to know more about you.',
-      time: '10:36 AM',
-      isMe: false,
-      isRead: true,
-    ),
-  ];
+  final List<ChatMessage> _messages = [];
 
+  WebSocketChannel? _channel;
+  StreamSubscription? _socketSubscription;
+  Timer? _typingTimer;
+
+  bool _isLoading = true;
+  bool _isTyping = false;
+  bool _isSocketConnected = false;
   bool _showAttachmentOptions = false;
-  final bool _isTyping = false;
+
+  String? _errorMessage;
+  String? _myProfileId;
+
+  @override
+  void initState() {
+    super.initState();
+
+    _loadMessages();
+    _connectWebSocket();
+  }
 
   @override
   void dispose() {
+    _typingTimer?.cancel();
+    _socketSubscription?.cancel();
+    _channel?.sink.close();
+
     _messageController.dispose();
     _scrollController.dispose();
+
     super.dispose();
   }
+
+  // ============================================================
+  // LOAD MESSAGE HISTORY
+  // ============================================================
+
+  Future<void> _loadMessages() async {
+    try {
+      final response = await ApiService.get(
+        '/api/senova/chats/${widget.conversationId}/messages/',
+        authenticated: true,
+      );
+
+      final List<dynamic> results;
+
+      if (response is Map && response['results'] is List) {
+        results = response['results'] as List<dynamic>;
+      } else if (response is List) {
+        results = response;
+      } else {
+        throw Exception('Unexpected messages API response.');
+      }
+
+      var loadedMessages = results
+          .whereType<Map>()
+          .map((item) => ChatMessage.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+
+      // Django returns newest messages first.
+      // Reverse them so the oldest message appears first.
+      loadedMessages = loadedMessages.reversed.toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(loadedMessages);
+
+        _isLoading = false;
+        _errorMessage = null;
+      });
+
+      _updateMessageSenders();
+      _scrollToBottom();
+      _sendReadReceipt();
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  // ============================================================
+  // CONNECT WEBSOCKET
+  // ============================================================
+
+  Future<void> _connectWebSocket() async {
+    try {
+      final token = await AuthService.getAccessToken();
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Your login session has expired. Please log in again.');
+      }
+
+      final baseUrl = ApiService.baseUrl
+          .replaceFirst('https://', 'wss://')
+          .replaceFirst('http://', 'ws://');
+
+      final socketUrl = '$baseUrl/ws/chat/${widget.conversationId}/';
+
+      final channel = IOWebSocketChannel.connect(
+        Uri.parse(socketUrl),
+        headers: {'Authorization': 'Bearer $token'},
+      );
+      _channel = channel;
+
+      // Wait until the WebSocket handshake completes.
+      await channel.ready;
+
+      if (!mounted) {
+        await channel.sink.close();
+        return;
+      }
+
+      setState(() {
+        _isSocketConnected = true;
+      });
+
+      _socketSubscription = channel.stream.listen(
+        _handleSocketMessage,
+        onError: (error) {
+          if (!mounted) return;
+
+          setState(() {
+            _isSocketConnected = false;
+          });
+        },
+        onDone: () {
+          if (!mounted) return;
+
+          setState(() {
+            _isSocketConnected = false;
+          });
+        },
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isSocketConnected = false;
+      });
+
+      debugPrint('Chat WebSocket connection error: $e');
+    }
+  }
+
+  // ============================================================
+  // HANDLE WEBSOCKET EVENTS
+  // ============================================================
+
+  void _handleSocketMessage(dynamic rawMessage) {
+    try {
+      final decoded = jsonDecode(rawMessage.toString());
+
+      if (decoded is! Map) return;
+
+      final data = Map<String, dynamic>.from(decoded);
+      final type = data['type']?.toString();
+
+      if (type == 'connected') {
+        _myProfileId = data['profile_id']?.toString();
+
+        _updateMessageSenders();
+        _sendReadReceipt();
+
+        return;
+      }
+
+      if (type == 'message') {
+        final messageData = data['data'];
+
+        if (messageData is! Map) return;
+
+        final message = ChatMessage.fromJson(
+          Map<String, dynamic>.from(messageData),
+          websocketFormat: true,
+        );
+
+        // Prevent duplicate messages.
+        if (_messages.any((item) => item.id == message.id)) {
+          return;
+        }
+
+        message.isMe = _myProfileId != null && message.senderId == _myProfileId;
+
+        if (!mounted) return;
+
+        setState(() {
+          _messages.add(message);
+        });
+
+        _scrollToBottom();
+
+        if (!message.isMe) {
+          _sendReadReceipt(message.id);
+        }
+
+        return;
+      }
+
+      if (type == 'typing') {
+        final profileId = data['profile_id']?.toString();
+
+        if (profileId == _myProfileId) return;
+
+        if (!mounted) return;
+
+        setState(() {
+          _isTyping = data['is_typing'] == true;
+        });
+
+        return;
+      }
+
+      if (type == 'read_receipt') {
+        final profileId = data['profile_id']?.toString();
+
+        // A receipt from the other participant means
+        // our sent messages have been read.
+        if (profileId == _myProfileId) return;
+
+        if (!mounted) return;
+
+        setState(() {
+          for (final message in _messages) {
+            if (message.isMe) {
+              message.isRead = true;
+            }
+          }
+        });
+
+        return;
+      }
+
+      if (type == 'error') {
+        debugPrint('Chat server error: ${data['message']}');
+      }
+    } catch (e) {
+      debugPrint('Error processing chat WebSocket event: $e');
+    }
+  }
+
+  // ============================================================
+  // UPDATE MESSAGE SENDERS AFTER AUTHENTICATION
+  // ============================================================
+
+  void _updateMessageSenders() {
+    if (_myProfileId == null || !mounted) return;
+
+    setState(() {
+      for (final message in _messages) {
+        message.isMe = message.senderId == _myProfileId;
+      }
+    });
+  }
+
+  // ============================================================
+  // SEND MESSAGE
+  // ============================================================
 
   void _sendMessage() {
     final text = _messageController.text.trim();
 
     if (text.isEmpty) return;
 
-    setState(() {
-      _messages.add(
-        ChatMessage(
-          text: text,
-          time: TimeOfDay.now().format(context),
-          isMe: true,
-          isRead: false,
+    if (!_isSocketConnected || _channel == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Chat is not connected. Please try again.'),
         ),
       );
+      return;
+    }
+
+    if (text.length > 5000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Messages cannot exceed 5000 characters.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      _channel!.sink.add(jsonEncode({'type': 'message', 'content': text}));
 
       _messageController.clear();
-      _showAttachmentOptions = false;
-    });
+      _typingTimer?.cancel();
 
-    _scrollToBottom();
+      _sendTypingStatus(false);
+
+      setState(() {
+        _showAttachmentOptions = false;
+      });
+    } catch (e) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Unable to send message: $e')));
+    }
   }
+
+  // ============================================================
+  // TYPING STATUS
+  // ============================================================
+
+  void _handleTyping(String value) {
+    if (!_isSocketConnected) return;
+
+    if (value.trim().isEmpty) {
+      _typingTimer?.cancel();
+      _sendTypingStatus(false);
+      return;
+    }
+
+    _sendTypingStatus(true);
+
+    _typingTimer?.cancel();
+
+    _typingTimer = Timer(const Duration(seconds: 2), () {
+      _sendTypingStatus(false);
+    });
+  }
+
+  void _sendTypingStatus(bool isTyping) {
+    if (!_isSocketConnected || _channel == null) return;
+
+    try {
+      _channel!.sink.add(jsonEncode({'type': 'typing', 'is_typing': isTyping}));
+    } catch (e) {
+      debugPrint('Unable to send typing status: $e');
+    }
+  }
+
+  // ============================================================
+  // READ RECEIPT
+  // ============================================================
+
+  void _sendReadReceipt([String? messageId]) {
+    if (!_isSocketConnected || _channel == null) return;
+
+    try {
+      _channel!.sink.add(
+        jsonEncode({'type': 'read', 'last_read_message_id': messageId}),
+      );
+    } catch (e) {
+      debugPrint('Unable to send read receipt: $e');
+    }
+  }
+
+  // ============================================================
+  // SCROLL TO BOTTOM
+  // ============================================================
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,6 +409,10 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
       }
     });
   }
+
+  // ============================================================
+  // MAIN BUILD
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
@@ -126,7 +432,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // HEADER
+  // ============================================================
 
   Widget _buildHeader() {
     return Container(
@@ -243,9 +551,10 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
         CircleAvatar(
           radius: 24,
           backgroundColor: Colors.purple.shade100,
-          backgroundImage: NetworkImage(widget.userImage),
+          backgroundImage: widget.userImage.isNotEmpty
+              ? NetworkImage(widget.userImage)
+              : null,
           onBackgroundImageError: (_, _) {},
-          child: null,
         ),
         if (widget.isOnline)
           Positioned(
@@ -265,9 +574,54 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // MESSAGES
+  // ============================================================
 
   Widget _buildMessages() {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: senovaPurple),
+      );
+    }
+
+    if (_errorMessage != null && _messages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.cloud_off_outlined,
+                size: 45,
+                color: Colors.grey,
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Unable to load messages',
+                style: TextStyle(
+                  color: senovaDark,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 15),
+              ElevatedButton(
+                onPressed: _loadMessages,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 20),
@@ -373,7 +727,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // TYPING INDICATOR
+  // ============================================================
 
   Widget _buildTypingIndicator() {
     return Padding(
@@ -393,7 +749,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // MESSAGE INPUT
+  // ============================================================
 
   Widget _buildMessageInput() {
     return Container(
@@ -435,6 +793,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
                 minLines: 1,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
+                onChanged: _handleTyping,
                 onSubmitted: (_) => _sendMessage(),
                 decoration: const InputDecoration(
                   hintText: 'Type a message...',
@@ -477,7 +836,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // ATTACHMENT OPTIONS
+  // ============================================================
 
   Widget _buildAttachmentOptions() {
     return Container(
@@ -535,7 +896,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // CALL ACTIONS
+  // ============================================================
 
   void _showCallMessage(String type) {
     if (type == 'Voice call') {
@@ -562,7 +925,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     }
   }
 
+  // ============================================================
   // PROFILE BOTTOM SHEET
+  // ============================================================
 
   void _showUserProfile() {
     showModalBottomSheet(
@@ -624,7 +989,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // CLEAR CHAT
+  // ============================================================
 
   void _confirmClearChat() {
     showDialog(
@@ -656,7 +1023,9 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
     );
   }
 
+  // ============================================================
   // REPORT USER
+  // ============================================================
 
   void _showReportDialog() {
     showDialog(
@@ -693,16 +1062,61 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
   }
 }
 
+// ============================================================
+// CHAT MESSAGE MODEL
+// ============================================================
+
 class ChatMessage {
+  final String id;
+  final String senderId;
   final String text;
   final String time;
-  final bool isMe;
-  final bool isRead;
+
+  bool isMe;
+  bool isRead;
 
   ChatMessage({
+    this.id = '',
+    this.senderId = '',
     required this.text,
     required this.time,
     required this.isMe,
     required this.isRead,
   });
+
+  factory ChatMessage.fromJson(
+    Map<String, dynamic> json, {
+    bool websocketFormat = false,
+  }) {
+    final senderId =
+        (websocketFormat ? json['sender_id'] : json['sender'])?.toString() ??
+        '';
+
+    final content = json['content']?.toString() ?? '';
+
+    final sentAt = DateTime.tryParse(json['sent_at']?.toString() ?? '');
+
+    String formattedTime = '';
+
+    if (sentAt != null) {
+      final localTime = sentAt.toLocal();
+
+      final hour = localTime.hour % 12 == 0 ? 12 : localTime.hour % 12;
+
+      final minute = localTime.minute.toString().padLeft(2, '0');
+
+      final period = localTime.hour >= 12 ? 'PM' : 'AM';
+
+      formattedTime = '$hour:$minute $period';
+    }
+
+    return ChatMessage(
+      id: json['id']?.toString() ?? '',
+      senderId: senderId,
+      text: content,
+      time: formattedTime,
+      isMe: false,
+      isRead: false,
+    );
+  }
 }

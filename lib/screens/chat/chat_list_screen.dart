@@ -1,6 +1,5 @@
-// ignore_for_file: deprecated_member_use
-
 import 'package:flutter/material.dart';
+import 'package:senova_front/services/api_service.dart';
 
 import 'individual_chat_screen.dart';
 
@@ -15,76 +14,80 @@ class ChatListScreen extends StatefulWidget {
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
 
+class ChatUser {
+  final String conversationId;
+  final String name;
+  final String message;
+  final String time;
+  final String image;
+  final int unread;
+  final bool online;
+  final bool verified;
+
+  ChatUser({
+    required this.conversationId,
+    required this.name,
+    required this.message,
+    required this.time,
+    required this.image,
+    required this.unread,
+    required this.online,
+    required this.verified,
+  });
+
+  factory ChatUser.fromJson(Map<String, dynamic> json) {
+    final profile = json['other_profile'] is Map
+        ? Map<String, dynamic>.from(json['other_profile'])
+        : <String, dynamic>{};
+
+    final photos = profile['photos'] is List
+        ? profile['photos'] as List
+        : [];
+
+    String imageUrl = '';
+
+    if (photos.isNotEmpty && photos.first is Map) {
+      final photo = Map<String, dynamic>.from(photos.first);
+      imageUrl = photo['image']?.toString() ?? '';
+    }
+
+    if (imageUrl.startsWith('/')) {
+      imageUrl = '${ApiService.baseUrl}$imageUrl';
+    }
+
+    final latestMessage = json['latest_message'] is Map
+        ? Map<String, dynamic>.from(json['latest_message'])
+        : <String, dynamic>{};
+
+    return ChatUser(
+      conversationId: json['id']?.toString() ?? '',
+      name: profile['display_name']?.toString() ?? 'Unknown',
+      message: latestMessage['content']?.toString() ??
+          'Start a conversation',
+      time: '',
+      image: imageUrl,
+      unread: (json['unread_count'] as num?)?.toInt() ?? 0,
+      online: false,
+      verified: profile['is_verified'] == true,
+    );
+  }
+}
 class _ChatListScreenState extends State<ChatListScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   int selectedTab = 0;
 
-  final List<ChatUser> _chats = [
-    ChatUser(
-      name: 'Sophia Williams',
-      message: 'I really enjoyed talking to you 😊',
-      time: '2m',
-      image: 'https://i.pravatar.cc/300?img=47',
-      unread: 2,
-      online: true,
-      verified: true,
-    ),
-    ChatUser(
-      name: 'Olivia James',
-      message: 'When are we meeting again?',
-      time: '15m',
-      image: 'https://i.pravatar.cc/300?img=44',
-      unread: 1,
-      online: true,
-      verified: true,
-    ),
-    ChatUser(
-      name: 'Amelia Brown',
-      message: 'Sent you a photo ❤️',
-      time: '1h',
-      image: 'https://i.pravatar.cc/300?img=49',
-      unread: 0,
-      online: false,
-      verified: false,
-    ),
-    ChatUser(
-      name: 'Isabella Smith',
-      message: 'Haha, you are so funny!',
-      time: '3h',
-      image: 'https://i.pravatar.cc/300?img=45',
-      unread: 0,
-      online: true,
-      verified: true,
-    ),
-    ChatUser(
-      name: 'Charlotte Davis',
-      message: 'Good morning sunshine ☀️',
-      time: 'Yesterday',
-      image: 'https://i.pravatar.cc/300?img=48',
-      unread: 0,
-      online: false,
-      verified: false,
-    ),
-    ChatUser(
-      name: 'Mia Anderson',
-      message: 'I will tell you more later.',
-      time: 'Yesterday',
-      image: 'https://i.pravatar.cc/300?img=43',
-      unread: 0,
-      online: false,
-      verified: true,
-    ),
-    ChatUser(
-      name: 'Emily Wilson',
-      message: 'That sounds like a great idea!',
-      time: 'Mon',
-      image: 'https://i.pravatar.cc/300?img=41',
-      unread: 0,
-      online: true,
-      verified: false,
-    ),
-  ];
+
+  List<ChatUser> _chats = [];
+
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChats();
+  }
 
   List<ChatUser> get filteredChats {
     final query = _searchController.text.toLowerCase();
@@ -103,6 +106,51 @@ class _ChatListScreenState extends State<ChatListScreen> {
   void dispose() {
     _searchController.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadChats() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final response = await ApiService.get(
+        '/api/senova/chats/',
+        authenticated: true,
+      );
+
+      final List<dynamic> results;
+
+      if (response is Map && response['results'] is List) {
+        results = response['results'] as List<dynamic>;
+      } else if (response is List) {
+        results = response;
+      } else {
+        throw Exception('Unexpected chat API response.');
+      }
+
+      final chats = results
+          .whereType<Map>()
+          .map((item) => ChatUser.fromJson(Map<String, dynamic>.from(item)))
+          .toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _chats = chats;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _errorMessage = e.toString();
+        _isLoading = false;
+      });
+    }
   }
 
   @override
@@ -309,6 +357,50 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   Widget _buildChatList() {
     final chats = filteredChats;
+      if (_isLoading) {
+    return const Center(
+      child: CircularProgressIndicator(
+        color: senovaPurple,
+      ),
+    );
+  }
+
+  if (_errorMessage != null) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.cloud_off_outlined,
+              size: 45,
+              color: Colors.grey,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Unable to load conversations',
+              style: TextStyle(
+                color: senovaDark,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12),
+            ),
+            const SizedBox(height: 15),
+            ElevatedButton(
+              onPressed: _loadChats,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
     if (chats.isEmpty) {
       return Center(
@@ -490,19 +582,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  void _openChat(ChatUser user) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => IndividualChatScreen(
-          userName: user.name,
-          userImage: user.image,
-          isOnline: user.online,
-          isVerified: user.verified,
-        ),
+ void _openChat(ChatUser user) {
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => IndividualChatScreen(
+        conversationId: user.conversationId,
+        userName: user.name,
+        userImage: user.image,
+        isOnline: user.online,
+        isVerified: user.verified,
       ),
-    );
-  }
+    ),
+  );
+}
 
   void _showMoreOptions() {
     showModalBottomSheet(
@@ -555,24 +648,4 @@ class _ChatListScreenState extends State<ChatListScreen> {
       },
     );
   }
-}
-
-class ChatUser {
-  final String name;
-  final String message;
-  final String time;
-  final String image;
-  final int unread;
-  final bool online;
-  final bool verified;
-
-  ChatUser({
-    required this.name,
-    required this.message,
-    required this.time,
-    required this.image,
-    required this.unread,
-    required this.online,
-    required this.verified,
-  });
 }

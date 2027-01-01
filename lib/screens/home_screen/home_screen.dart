@@ -1,10 +1,10 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'package:senova_front/screens/authentications/login_screen.dart';
+
 import 'package:senova_front/screens/coins/coins_store_screen.dart';
 import 'package:senova_front/services/api_service.dart';
-import 'package:senova_front/services/auth_service.dart';
+
 import 'package:senova_front/services/discovery_service.dart';
 
 const Color senovaPurple = Color(0xFF5420A8);
@@ -75,18 +75,6 @@ class _HomeScreenState extends State<HomeScreen> {
         discoveryError = e.toString();
       });
     }
-  }
-
-  Future<void> _logout() async {
-    await AuthService.logout();
-
-    if (!mounted) return;
-
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (_) => false,
-    );
   }
 
   // LIKE PROFILE USING DJANGO API
@@ -571,12 +559,6 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
-          ),
-          const SizedBox(width: 9),
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: _logout,
-            icon: const Icon(Icons.logout_rounded, color: senovaDark),
           ),
         ],
       ),
