@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'package:senova_front/screens/home_screen/home_screen.dart';
@@ -9,10 +8,7 @@ import 'package:senova_front/screens/settings/settings_screen.dart';
 class SenovaBottomNav extends StatefulWidget {
   final String username;
 
-  const SenovaBottomNav({
-    super.key,
-    required this.username,
-  });
+  const SenovaBottomNav({super.key, required this.username});
 
   @override
   State<SenovaBottomNav> createState() => _SenovaBottomNavState();
@@ -31,9 +27,6 @@ class _SenovaBottomNavState extends State<SenovaBottomNav> {
 
   @override
   Widget build(BuildContext context) {
-    debugPrint('BOTTOM NAV: Building navigation');
-    debugPrint('BOTTOM NAV: Current index = $currentIndex');
-
     final screens = [
       HomeScreen(username: widget.username),
       const CoinsStoreScreen(),
@@ -41,13 +34,8 @@ class _SenovaBottomNavState extends State<SenovaBottomNav> {
       SettingsScreen(username: widget.username),
     ];
 
-    debugPrint('BOTTOM NAV: All four screens created');
-
     return Scaffold(
-      body: IndexedStack(
-        index: currentIndex,
-        children: screens,
-      ),
+      body: IndexedStack(index: currentIndex, children: screens),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: currentIndex,
         onTap: (index) {

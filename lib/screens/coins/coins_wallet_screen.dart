@@ -336,78 +336,83 @@ class _CoinsWalletScreenState extends State<CoinsWalletScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(17),
       ),
-      child: Column(
-        children: filteredTransactions.map((transaction) {
-          final isEarned = transaction.amount > 0;
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(17),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: filteredTransactions.map((transaction) {
+            final isEarned = transaction.amount > 0;
 
-          return Column(
-            children: [
-              ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 7,
-                ),
-                leading: Container(
-                  height: 43,
-                  width: 43,
-                  decoration: BoxDecoration(
-                    color: isEarned
-                        ? const Color(0xFFE8F7EE)
-                        : const Color(0xFFFFEEEE),
-                    borderRadius: BorderRadius.circular(13),
+            return Column(
+              children: [
+                ListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 7,
                   ),
-                  child: Icon(
-                    transaction.icon,
-                    color: isEarned
-                        ? Colors.green.shade600
-                        : Colors.red.shade400,
-                  ),
-                ),
-                title: Text(
-                  transaction.title,
-                  style: const TextStyle(
-                    color: senovaDark,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: 3),
-                    Text(
-                      transaction.description,
-                      style: TextStyle(
-                        color: Colors.grey.shade600,
-                        fontSize: 11,
-                      ),
+                  leading: Container(
+                    height: 43,
+                    width: 43,
+                    decoration: BoxDecoration(
+                      color: isEarned
+                          ? const Color(0xFFE8F7EE)
+                          : const Color(0xFFFFEEEE),
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      transaction.date,
-                      style: TextStyle(
-                        color: Colors.grey.shade400,
-                        fontSize: 10,
-                      ),
+                    child: Icon(
+                      transaction.icon,
+                      color: isEarned
+                          ? Colors.green.shade600
+                          : Colors.red.shade400,
                     ),
-                  ],
-                ),
-                trailing: Text(
-                  '${isEarned ? '+' : ''}${transaction.amount}',
-                  style: TextStyle(
-                    color: isEarned
-                        ? Colors.green.shade600
-                        : Colors.red.shade400,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                  ),
+                  title: Text(
+                    transaction.title,
+                    style: const TextStyle(
+                      color: senovaDark,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 3),
+                      Text(
+                        transaction.description,
+                        style: TextStyle(
+                          color: Colors.grey.shade600,
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        transaction.date,
+                        style: TextStyle(
+                          color: Colors.grey.shade400,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
+                  ),
+                  trailing: Text(
+                    '${isEarned ? '+' : ''}${transaction.amount}',
+                    style: TextStyle(
+                      color: isEarned
+                          ? Colors.green.shade600
+                          : Colors.red.shade400,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
-              ),
-              if (transaction != filteredTransactions.last)
-                Divider(height: 1, indent: 70, color: Colors.grey.shade100),
-            ],
-          );
-        }).toList(),
+                if (transaction != filteredTransactions.last)
+                  Divider(height: 1, indent: 70, color: Colors.grey.shade100),
+              ],
+            );
+          }).toList(),
+        ),
       ),
     );
   }

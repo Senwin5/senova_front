@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -30,10 +29,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         centerTitle: true,
         title: const Text(
           'Settings',
-          style: TextStyle(
-            color: senovaDark,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: senovaDark, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -174,10 +170,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text(
                   'Log Out',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.red.shade600,
@@ -194,10 +187,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Center(
               child: Text(
                 'SENOVA v1.0.0',
-                style: TextStyle(
-                  color: Colors.grey.shade500,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
               ),
             ),
           ],
@@ -210,18 +200,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [senovaPurple, senovaDark],
-        ),
+        gradient: const LinearGradient(colors: [senovaPurple, senovaDark]),
         borderRadius: BorderRadius.circular(20),
       ),
       child: const Row(
         children: [
-          Icon(
-            Icons.settings_rounded,
-            color: Colors.white,
-            size: 35,
-          ),
+          Icon(Icons.settings_rounded, color: Colors.white, size: 35),
           SizedBox(width: 15),
           Expanded(
             child: Column(
@@ -238,10 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SizedBox(height: 5),
                 Text(
                   'Customize your SENOVA experience.',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
                 ),
               ],
             ),
@@ -266,25 +247,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _settingsGroup(List<Widget> children) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(17),
-      ),
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(17),
+      clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
   }
 
-  Widget _navigationTile(
-    IconData icon,
-    String title,
-    String subtitle,
-  ) {
+  Widget _navigationTile(IconData icon, String title, String subtitle) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 5,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
       leading: _iconContainer(icon),
       title: Text(
         title,
@@ -296,10 +269,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(
-          color: Colors.grey.shade500,
-          fontSize: 11,
-        ),
+        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
       ),
       trailing: const Icon(
         Icons.arrow_forward_ios_rounded,
@@ -308,9 +278,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       onTap: () {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('$title will be connected soon.'),
-          ),
+          SnackBar(content: Text('$title will be connected soon.')),
         );
       },
     );
@@ -324,10 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ValueChanged<bool> onChanged,
   ) {
     return ListTile(
-      contentPadding: const EdgeInsets.symmetric(
-        horizontal: 15,
-        vertical: 5,
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
       leading: _iconContainer(icon),
       title: Text(
         title,
@@ -339,10 +304,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(
-          color: Colors.grey.shade500,
-          fontSize: 11,
-        ),
+        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
       ),
       trailing: Switch.adaptive(
         value: value,
@@ -360,11 +322,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: const Color(0xFFF1ECF9),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(
-        icon,
-        color: senovaPurple,
-        size: 21,
-      ),
+      child: Icon(icon, color: senovaPurple, size: 21),
     );
   }
 
@@ -378,10 +336,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           title: const Text(
             'Log Out?',
-            style: TextStyle(
-              color: senovaDark,
-              fontWeight: FontWeight.bold,
-            ),
+            style: TextStyle(color: senovaDark, fontWeight: FontWeight.bold),
           ),
           content: const Text(
             'Are you sure you want to log out of your SENOVA account?',
@@ -389,10 +344,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(color: Colors.grey),
-              ),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
             ),
             ElevatedButton(
               onPressed: () {
