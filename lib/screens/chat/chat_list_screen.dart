@@ -40,9 +40,7 @@ class ChatUser {
         ? Map<String, dynamic>.from(json['other_profile'])
         : <String, dynamic>{};
 
-    final photos = profile['photos'] is List
-        ? profile['photos'] as List
-        : [];
+    final photos = profile['photos'] is List ? profile['photos'] as List : [];
 
     String imageUrl = '';
 
@@ -55,15 +53,14 @@ class ChatUser {
       imageUrl = '${ApiService.baseUrl}$imageUrl';
     }
 
-    final latestMessage = json['latest_message'] is Map
-        ? Map<String, dynamic>.from(json['latest_message'])
+    final latestMessage = json['last_message'] is Map
+        ? Map<String, dynamic>.from(json['last_message'])
         : <String, dynamic>{};
 
     return ChatUser(
       conversationId: json['id']?.toString() ?? '',
       name: profile['display_name']?.toString() ?? 'Unknown',
-      message: latestMessage['content']?.toString() ??
-          'Start a conversation',
+      message: latestMessage['content']?.toString() ?? 'Start a conversation',
       time: '',
       image: imageUrl,
       unread: (json['unread_count'] as num?)?.toInt() ?? 0,
@@ -72,11 +69,11 @@ class ChatUser {
     );
   }
 }
+
 class _ChatListScreenState extends State<ChatListScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   int selectedTab = 0;
-
 
   List<ChatUser> _chats = [];
 
@@ -357,50 +354,48 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   Widget _buildChatList() {
     final chats = filteredChats;
-      if (_isLoading) {
-    return const Center(
-      child: CircularProgressIndicator(
-        color: senovaPurple,
-      ),
-    );
-  }
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: senovaPurple),
+      );
+    }
 
-  if (_errorMessage != null) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 45,
-              color: Colors.grey,
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'Unable to load conversations',
-              style: TextStyle(
-                color: senovaDark,
-                fontWeight: FontWeight.bold,
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.cloud_off_outlined,
+                size: 45,
+                color: Colors.grey,
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 12),
-            ),
-            const SizedBox(height: 15),
-            ElevatedButton(
-              onPressed: _loadChats,
-              child: const Text('Try again'),
-            ),
-          ],
+              const SizedBox(height: 12),
+              const Text(
+                'Unable to load conversations',
+                style: TextStyle(
+                  color: senovaDark,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 15),
+              ElevatedButton(
+                onPressed: _loadChats,
+                child: const Text('Try again'),
+              ),
+            ],
+          ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
     if (chats.isEmpty) {
       return Center(
@@ -582,20 +577,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
- void _openChat(ChatUser user) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => IndividualChatScreen(
-        conversationId: user.conversationId,
-        userName: user.name,
-        userImage: user.image,
-        isOnline: user.online,
-        isVerified: user.verified,
+  void _openChat(ChatUser user) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => IndividualChatScreen(
+          conversationId: user.conversationId,
+          userName: user.name,
+          userImage: user.image,
+          isOnline: user.online,
+          isVerified: user.verified,
+        ),
       ),
-    ),
-  );
-}
+    );
+  }
 
   void _showMoreOptions() {
     showModalBottomSheet(

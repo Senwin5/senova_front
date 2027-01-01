@@ -1,7 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-
+import 'package:senova_front/screens/chat/individual_chat_screen.dart';
 import 'package:senova_front/screens/coins/coins_store_screen.dart';
 import 'package:senova_front/services/api_service.dart';
 
@@ -26,6 +26,9 @@ class _HomeScreenState extends State<HomeScreen> {
   int profileIndex = 0;
 
   List<DiscoverProfile> profiles = [];
+  // EXISTING CONVERSATIONS, INDEXED BY OTHER USER'S PROFILE ID
+  Map<String, Map<String, dynamic>> existingConversations = {};
+  bool isLoadingChats = false;
 
   bool isLoadingProfiles = true;
   bool isSubmittingAction = false;
@@ -67,6 +70,9 @@ class _HomeScreenState extends State<HomeScreen> {
         isLoadingProfiles = false;
         discoveryError = null;
       });
+
+      // LOAD EXISTING CONVERSATIONS
+      await _loadExistingConversations();
     } catch (e) {
       if (!mounted) return;
 
@@ -75,6 +81,109 @@ class _HomeScreenState extends State<HomeScreen> {
         discoveryError = e.toString();
       });
     }
+  }
+
+  Future<void> _loadExistingConversations() async {
+    if (mounted) {
+      setState(() {
+        isLoadingChats = true;
+      });
+    }
+
+    try {
+      final response = await ApiService.get(
+        '/api/senova/chats/',
+        authenticated: true,
+      );
+
+      final List<dynamic> results;
+
+      if (response is Map && response['results'] is List) {
+        results = response['results'] as List;
+      } else if (response is List) {
+        results = response;
+      } else {
+        throw Exception('Invalid conversations response.');
+      }
+
+      final Map<String, Map<String, dynamic>> conversations = {};
+
+      for (final item in results) {
+        if (item is! Map) continue;
+
+        final chat = Map<String, dynamic>.from(item);
+
+        final otherProfile = chat['other_profile'];
+
+        if (otherProfile is! Map) continue;
+
+        final profile = Map<String, dynamic>.from(otherProfile);
+
+        final profileId = profile['id']?.toString() ?? '';
+
+        final conversationId = chat['id']?.toString() ?? '';
+
+        if (profileId.isNotEmpty && conversationId.isNotEmpty) {
+          conversations[profileId] = chat;
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        existingConversations = conversations;
+        isLoadingChats = false;
+      });
+    } catch (e) {
+      debugPrint('Could not load existing conversations: $e');
+
+      if (!mounted) return;
+
+      setState(() {
+        isLoadingChats = false;
+      });
+    }
+  }
+
+  void _openProfileChat(DiscoverProfile profile) {
+    final conversation = existingConversations[profile.id];
+
+    if (conversation == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'You need to match with ${profile.name} before starting a conversation.',
+          ),
+          backgroundColor: senovaPurple,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      return;
+    }
+
+    final conversationId = conversation['id']?.toString() ?? '';
+
+    if (conversationId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Conversation ID is unavailable.')),
+      );
+
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => IndividualChatScreen(
+          conversationId: conversationId,
+          userName: profile.name,
+          userImage: profile.image,
+          isOnline: false,
+          isVerified: profile.verified,
+        ),
+      ),
+    );
   }
 
   // LIKE PROFILE USING DJANGO API
@@ -100,6 +209,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!mounted) return;
 
       final isMatch = response is Map && response['is_match'] == true;
+      debugPrint('LIKE RESPONSE: $response');
 
       setState(() {
         // Show the heart immediately after a successful like.
@@ -390,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildDiscoveryContent() {
     if (isLoadingProfiles) {
       return Container(
-        height: 470,
+        height: 600,
         width: double.infinity,
         decoration: BoxDecoration(
           color: Colors.white,
@@ -596,16 +706,16 @@ class _HomeScreenState extends State<HomeScreen> {
     return GestureDetector(
       onTap: () => _openProfileDetails(profile),
       child: Container(
-        height: 470,
+        height: 600,
         width: double.infinity,
         decoration: BoxDecoration(
           color: const Color(0xFF2B1742),
           borderRadius: BorderRadius.circular(25),
           boxShadow: [
             BoxShadow(
-              color: senovaDark.withValues(alpha: 0.13),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
+              color: senovaDark.withValues(alpha: 0.18),
+              blurRadius: 24,
+              offset: const Offset(0, 10),
             ),
           ],
         ),
@@ -678,8 +788,16 @@ class _HomeScreenState extends State<HomeScreen> {
                               : profile.name,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 29,
+                            fontSize: 31,
                             fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                            shadows: [
+                              Shadow(
+                                color: Colors.black45,
+                                blurRadius: 10,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -797,41 +915,60 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildActionButtons() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _actionButton(
-          icon: Icons.close_rounded,
-          color: Colors.white,
-          iconColor: const Color(0xFFE65D75),
-          size: 58,
-          onTap: _passProfile,
-        ),
-        const SizedBox(width: 25),
-        _actionButton(
-          icon: Icons.favorite_rounded,
-          color: senovaPurple,
-          iconColor: Colors.white,
-          size: 68,
-          onTap: isSubmittingAction ? null : _likeProfile,
-        ),
-        const SizedBox(width: 25),
-        _actionButton(
-          icon: Icons.star_rounded,
-          color: Colors.white,
-          iconColor: const Color(0xFFFFB928),
-          size: 58,
-          onTap: () {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  'Super Like will be connected when the backend is ready.',
+    final profile = currentProfile;
+
+    final hasConversation = existingConversations.containsKey(profile.id);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 20),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          // PASS
+          _actionButton(
+            icon: Icons.close_rounded,
+            color: Colors.white,
+            iconColor: Colors.redAccent,
+            size: 56,
+            onTap: isSubmittingAction ? null : _passProfile,
+          ),
+
+          // CHAT
+          _actionButton(
+            icon: Icons.chat_bubble_rounded,
+            color: Colors.white,
+            iconColor: hasConversation ? senovaPurple : Colors.grey.shade400,
+            size: 56,
+            onTap: isLoadingChats ? null : () => _openProfileChat(profile),
+          ),
+
+          // LIKE
+          _actionButton(
+            icon: Icons.favorite_rounded,
+            color: senovaPurple,
+            iconColor: Colors.white,
+            size: 68,
+            onTap: isSubmittingAction ? null : _likeProfile,
+          ),
+
+          // SUPER LIKE
+          _actionButton(
+            icon: Icons.star_rounded,
+            color: Colors.white,
+            iconColor: const Color(0xFFFFB928),
+            size: 56,
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Super Like will be connected when the backend is ready.',
+                  ),
                 ),
-              ),
-            );
-          },
-        ),
-      ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
