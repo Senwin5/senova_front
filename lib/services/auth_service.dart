@@ -219,8 +219,53 @@ class AuthService {
   }
 
   // GET ACCESS TOKEN
+  // GET ACCESS TOKEN AND AUTOMATICALLY REFRESH IF EXPIRING
   static Future<String?> getAccessToken() async {
-    return await _storage.read(key: _accessKey);
+    try {
+      final accessToken = await _storage.read(key: _accessKey);
+
+      if (accessToken == null || accessToken.isEmpty) {
+        debugPrint('ACCESS TOKEN MISSING. ATTEMPTING REFRESH...');
+        return await refreshAccessToken();
+      }
+
+      try {
+        // Decode JWT payload to check expiration.
+        final parts = accessToken.split('.');
+
+        if (parts.length != 3) {
+          throw Exception('Invalid JWT format');
+        }
+
+        final payload = utf8.decode(
+          base64Url.decode(base64Url.normalize(parts[1])),
+        );
+
+        final tokenData = jsonDecode(payload);
+
+        if (tokenData is! Map || tokenData['exp'] is! num) {
+          throw Exception('JWT expiration not found');
+        }
+
+        final expiry = (tokenData['exp'] as num).toInt();
+        final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+        // Refresh 60 seconds before expiration.
+        if (expiry > now + 60) {
+          return accessToken;
+        }
+
+        debugPrint('ACCESS TOKEN EXPIRED OR EXPIRING. REFRESHING...');
+      } catch (e) {
+        debugPrint('ACCESS TOKEN VALIDATION FAILED: $e');
+        debugPrint('ATTEMPTING TOKEN REFRESH...');
+      }
+
+      return await refreshAccessToken();
+    } catch (e) {
+      debugPrint('GET ACCESS TOKEN ERROR: $e');
+      return null;
+    }
   }
 
   // GOOGLE LOGIN
