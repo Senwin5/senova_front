@@ -451,12 +451,8 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.favorite_rounded, color: Colors.white, size: 34),
-
-          const SizedBox(height: 14),
-
-          const Text(
-            'Discover Your Connection Style',
+           const Text(
+            'Connection Your Blueprint',
             style: TextStyle(
               color: Colors.white,
               fontSize: 23,
@@ -468,8 +464,7 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
 
           Text(
             'Your answers help Senova understand your personality, '
-            'values and relationship preferences so you can '
-            'connect with people who truly understand you.',
+            'values and relationship.',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.95),
               fontSize: 14,
@@ -923,30 +918,6 @@ class _BlueprintScreenState extends State<BlueprintScreen> {
       canPop: !widget.requiredForOnboarding,
       child: Scaffold(
         backgroundColor: backgroundColor,
-
-        appBar: AppBar(
-          backgroundColor: backgroundColor,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          leading: widget.requiredForOnboarding
-              ? null
-              : IconButton(
-                  icon: const Icon(
-                    Icons.arrow_back_ios_new,
-                    color: textColor,
-                    size: 20,
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                ),
-          title: const Text(
-            'Connection Blueprint',
-            style: TextStyle(
-              color: textColor,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
 
         body: _isLoading
             ? _buildLoading()

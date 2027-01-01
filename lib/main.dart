@@ -7,7 +7,6 @@ import 'package:senova_front/welcome/onboarding_screen.dart';
 import 'package:senova_front/welcome/splash_screen.dart';
 
 import 'package:senova_front/screens/authentications/login_screen.dart';
-import 'package:senova_front/screens/home_screen/home_screen.dart';
 import 'package:senova_front/screens/profile/edit_profile_screen.dart';
 import 'package:senova_front/screens/profile/profile_screen.dart';
 import 'package:senova_front/screens/profile/profile_photo_screen.dart';
@@ -16,6 +15,7 @@ import 'package:senova_front/screens/blueprint/blueprint_screen.dart';
 
 import 'package:senova_front/services/auth_service.dart';
 import 'package:senova_front/services/profile_service.dart';
+import 'package:senova_front/widgets/senova_bottom_nav.dart';
 
 // ============================================================
 // COLORS
@@ -255,7 +255,7 @@ class _OnboardingGateState extends State<OnboardingGate> {
               return const LoadingScreen();
             }
 
-            return HomeScreen(username: usernameSnapshot.data ?? 'User');
+            return SenovaBottomNav(username: usernameSnapshot.data ?? 'User');
           },
         );
       },
@@ -330,9 +330,9 @@ class _OnboardingGateState extends State<OnboardingGate> {
   }
 }
 
-// ============================================================
+// =================================
 // PROFILE SETUP SCREEN
-// ============================================================
+// =================================
 
 class ProfileSetupRequiredScreen extends StatelessWidget {
   final Map<String, dynamic> profile;

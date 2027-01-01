@@ -6,7 +6,6 @@ import 'package:senova_front/screens/coins/coins_store_screen.dart';
 import 'package:senova_front/services/api_service.dart';
 import 'package:senova_front/services/auth_service.dart';
 import 'package:senova_front/services/discovery_service.dart';
-import 'package:senova_front/widgets/senova_bottom_nav.dart';
 
 const Color senovaPurple = Color(0xFF5420A8);
 const Color senovaDark = Color(0xFF240052);
@@ -91,6 +90,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // LIKE PROFILE USING DJANGO API
+  // LIKE PROFILE USING DJANGO API
   Future<void> _likeProfile([DiscoverProfile? selectedProfile]) async {
     if (isSubmittingAction) return;
 
@@ -114,16 +114,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final isMatch = response is Map && response['is_match'] == true;
 
       setState(() {
-        profiles.removeWhere((item) => item.id == profile.id);
+        // Show the heart immediately after a successful like.
+        profile.iLiked = true;
 
-        if (profileIndex >= profiles.length && profiles.isNotEmpty) {
-          profileIndex = profiles.length - 1;
-        }
-
-        if (profiles.isEmpty) {
-          profileIndex = 0;
-        }
-
+        // Keep the liked profile in the Discover list.
         isSubmittingAction = false;
       });
 
@@ -243,12 +237,21 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                               ),
-                              if (profile.verified)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 5),
+                                child: Icon(
+                                  Icons.verified_rounded,
+                                  color: Color(0xFF67B8FF),
+                                  size: 19,
+                                ),
+                              ),
+
+                              if (profile.iLiked)
                                 const Padding(
                                   padding: EdgeInsets.only(left: 5),
                                   child: Icon(
-                                    Icons.verified_rounded,
-                                    color: Colors.blue,
+                                    Icons.favorite_rounded,
+                                    color: Colors.redAccent,
                                     size: 19,
                                   ),
                                 ),
@@ -368,34 +371,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _onBottomNavigation(int index) {
-    setState(() {
-      currentIndex = index;
-    });
-
-    if (index == 1) {
-      _showComingSoon('Likes');
-    } else if (index == 2) {
-      _showComingSoon('Messages');
-    } else if (index == 3) {
-      _showComingSoon('Profile');
-    }
-  }
-
-  void _showComingSoon(String section) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$section screen will be connected soon.'),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: senovaDark,
-      ),
-    );
-
-    setState(() {
-      currentIndex = 0;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -404,7 +379,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           children: [
             _buildHeader(),
-            _buildWelcome(),
 
             Expanded(
               child: SingleChildScrollView(
@@ -413,21 +387,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   children: [
                     _buildDiscoverHeading(),
                     const SizedBox(height: 16),
-
                     _buildDiscoveryContent(),
-
-                    const SizedBox(height: 20),
-                    _buildSafetyNote(),
                   ],
                 ),
               ),
             ),
           ],
         ),
-      ),
-      bottomNavigationBar: SenovaBottomNav(
-        currentIndex: currentIndex,
-        onTap: _onBottomNavigation,
       ),
     );
   }
@@ -566,13 +532,12 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.fromLTRB(18, 13, 18, 8),
       child: Row(
         children: [
-          const Text(
-            'SENOVA',
-            style: TextStyle(
+          Text(
+            'Hi, $firstName',
+            style: const TextStyle(
               color: senovaDark,
-              fontSize: 23,
+              fontSize: 21,
               fontWeight: FontWeight.w900,
-              letterSpacing: 2,
             ),
           ),
           const Spacer(),
@@ -612,48 +577,6 @@ class _HomeScreenState extends State<HomeScreen> {
             tooltip: 'Sign out',
             onPressed: _logout,
             icon: const Icon(Icons.logout_rounded, color: senovaDark),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildWelcome() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Hi, $firstName',
-                  style: const TextStyle(
-                    color: senovaDark,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  'Someone amazing could be waiting for you.',
-                  style: TextStyle(color: Colors.black54, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            height: 43,
-            width: 43,
-            decoration: BoxDecoration(
-              color: const Color(0xFFEDE5F8),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: IconButton(
-              onPressed: () => _showComingSoon('Filters'),
-              icon: const Icon(Icons.tune_rounded, color: senovaPurple),
-            ),
           ),
         ],
       ),
@@ -740,36 +663,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
             Positioned(
               top: 17,
-              left: 16,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withOpacity(0.32),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(Icons.circle, color: Color(0xFF69D6A1), size: 8),
-                    SizedBox(width: 6),
-                    Text(
-                      'DISCOVER',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        letterSpacing: 1,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            Positioned(
-              top: 17,
               right: 16,
               child: Container(
                 padding: const EdgeInsets.all(9),
@@ -777,9 +670,11 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: Colors.black.withOpacity(0.3),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.favorite_border_rounded,
-                  color: Colors.white,
+                child: Icon(
+                  profile.iLiked
+                      ? Icons.favorite_rounded
+                      : Icons.favorite_border_rounded,
+                  color: profile.iLiked ? Colors.redAccent : Colors.white,
                   size: 19,
                 ),
               ),
@@ -806,14 +701,12 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      if (profile.verified) ...[
-                        const SizedBox(width: 7),
-                        const Icon(
-                          Icons.verified_rounded,
-                          color: Color(0xFF67B8FF),
-                          size: 23,
-                        ),
-                      ],
+                      const SizedBox(width: 7),
+                      const Icon(
+                        Icons.verified_rounded,
+                        color: Color(0xFF67B8FF),
+                        size: 23,
+                      ),
                     ],
                   ),
 
@@ -990,28 +883,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-
-  Widget _buildSafetyNote() {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEFE8F8),
-        borderRadius: BorderRadius.circular(15),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.shield_outlined, color: senovaPurple, size: 21),
-          SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Your safety matters. Connect with respect and keep your personal information private.',
-              style: TextStyle(color: senovaDark, fontSize: 11, height: 1.5),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // DISCOVERY PROFILE MODEL
@@ -1025,9 +896,10 @@ class DiscoverProfile {
   final String bio;
   final String image;
   final bool verified;
+  bool iLiked;
   final List<String> interests;
 
-  const DiscoverProfile({
+  DiscoverProfile({
     required this.id,
     required this.name,
     required this.age,
@@ -1037,6 +909,7 @@ class DiscoverProfile {
     required this.bio,
     required this.image,
     required this.verified,
+    required this.iLiked,
     required this.interests,
   });
 
@@ -1045,6 +918,7 @@ class DiscoverProfile {
 
     String imageUrl = '';
 
+    // GET PRIMARY PHOTO
     for (final photo in photos) {
       if (photo is Map && photo['is_primary'] == true) {
         imageUrl = photo['image']?.toString() ?? '';
@@ -1052,12 +926,18 @@ class DiscoverProfile {
       }
     }
 
+    // IF NO PRIMARY PHOTO, USE FIRST PHOTO
     if (imageUrl.isEmpty && photos.isNotEmpty) {
       final firstPhoto = photos.first;
 
       if (firstPhoto is Map) {
         imageUrl = firstPhoto['image']?.toString() ?? '';
       }
+    }
+
+    // FIX CLOUDINARY IMAGE URL
+    if (imageUrl.isNotEmpty && !imageUrl.startsWith('http')) {
+      imageUrl = 'https://res.cloudinary.com/jbbxepjh/$imageUrl';
     }
 
     final rawInterests = json['interests'] is List
@@ -1088,6 +968,7 @@ class DiscoverProfile {
       bio: json['bio']?.toString() ?? '',
       image: imageUrl,
       verified: json['is_verified'] == true,
+      iLiked: json['i_liked'] == true,
       interests: interests,
     );
   }

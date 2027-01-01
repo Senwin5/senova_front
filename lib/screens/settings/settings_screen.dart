@@ -2,7 +2,7 @@
 import 'package:flutter/material.dart';
 
 class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, required String username});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();

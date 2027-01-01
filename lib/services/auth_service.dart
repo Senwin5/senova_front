@@ -12,8 +12,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 
 class AuthService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage(
-    // ignore: deprecated_member_use
-    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+    aOptions: AndroidOptions(),
   );
   static const String _accessKey = 'access_token';
   static const String _refreshKey = 'refresh_token';
