@@ -576,8 +576,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  void _openChat(ChatUser user) {
-    Navigator.push(
+  Future<void> _openChat(ChatUser user) async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => IndividualChatScreen(
@@ -589,6 +589,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
       ),
     );
+
+    if (!mounted) return;
+
+    await _loadChats();
   }
 
   void _showMoreOptions() {

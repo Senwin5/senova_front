@@ -102,8 +102,9 @@ class _SplashScreenState extends State<SplashScreen>
                     ScaleTransition(
                       scale: _scaleAnimation,
                       child: Container(
-                        width: 115,
-                        height: 115,
+                        width: 180,
+                        height: 180,
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
                           color: Colors.white.withOpacity(0.10),
                           borderRadius: BorderRadius.circular(35),
@@ -119,16 +120,9 @@ class _SplashScreenState extends State<SplashScreen>
                             ),
                           ],
                         ),
-                        child: const Center(
-                          child: Text(
-                            'S',
-                            style: TextStyle(
-                              fontSize: 86,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              height: 1,
-                            ),
-                          ),
+                        child: Image.asset(
+                          'assets/images/senova_logo.png',
+                          fit: BoxFit.contain,
                         ),
                       ),
                     ),

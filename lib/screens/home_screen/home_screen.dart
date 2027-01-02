@@ -35,7 +35,14 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String? discoveryError;
 
-  DiscoverProfile get currentProfile => profiles[profileIndex];
+  DiscoverProfile get currentProfile {
+    if (profiles.isEmpty) {
+      throw StateError('No discovery profiles available.');
+    }
+
+    final safeIndex = profileIndex.clamp(0, profiles.length - 1);
+    return profiles[safeIndex];
+  }
 
   String get firstName {
     final value = widget.username.trim();
@@ -243,21 +250,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
-  }
-
-  // TEMPORARY PASS ACTION
-  // This does not save a pass to Django yet.
-  void _passProfile() {
-    if (profiles.isEmpty || isSubmittingAction) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Pass will be connected when the backend endpoint is ready.',
-        ),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   void _openCoinsStore() {
@@ -478,6 +470,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
             Expanded(
               child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
                 child: Column(
                   children: [
@@ -497,29 +490,9 @@ class _HomeScreenState extends State<HomeScreen> {
   // DISCOVERY LOADING, ERROR, EMPTY AND PROFILE STATES
   Widget _buildDiscoveryContent() {
     if (isLoadingProfiles) {
-      return Container(
-        height: 600,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: const Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(color: senovaPurple),
-              SizedBox(height: 15),
-              Text(
-                'Finding amazing people...',
-                style: TextStyle(
-                  color: senovaDark,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
+      return const SizedBox(
+        height: 350,
+        child: Center(child: CircularProgressIndicator(color: senovaPurple)),
       );
     }
 
@@ -616,10 +589,76 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Column(
       children: [
-        _buildProfileCard(),
-        const SizedBox(height: 18),
-        _buildActionButtons(),
+        for (int index = 0; index < profiles.length; index++) ...[
+          _buildProfileCard(profiles[index]),
+          const SizedBox(height: 12),
+          _buildProfileActionButtons(profiles[index]),
+          const SizedBox(height: 25),
+        ],
       ],
+    );
+  }
+
+  Widget _buildProfileActionButtons(DiscoverProfile profile) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          // PASS
+          _actionButton(
+            icon: Icons.close_rounded,
+            color: Colors.white,
+            iconColor: Colors.redAccent,
+            size: 56,
+            onTap: isSubmittingAction
+                ? null
+                : () {
+                    setState(() {
+                      profiles.removeWhere((p) => p.id == profile.id);
+                      if (profileIndex >= profiles.length) {
+                        profileIndex = profiles.isEmpty
+                            ? 0
+                            : profiles.length - 1;
+                      }
+                    });
+                  },
+          ),
+
+          // CHAT
+          _actionButton(
+            icon: Icons.chat_bubble_rounded,
+            color: Colors.white,
+            iconColor: senovaPurple,
+            size: 56,
+            onTap: isSubmittingAction ? null : () => _openProfileChat(profile),
+          ),
+
+          // LIKE
+          _actionButton(
+            icon: Icons.favorite_rounded,
+            color: senovaPurple,
+            iconColor: Colors.white,
+            size: 68,
+            onTap: isSubmittingAction ? null : () => _likeProfile(profile),
+          ),
+
+          // SUPER LIKE
+          _actionButton(
+            icon: Icons.star_rounded,
+            color: Colors.white,
+            iconColor: const Color(0xFFFFB928),
+            size: 56,
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Super Like is not connected yet.'),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -698,11 +737,10 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildProfileCard() {
-    final profile = currentProfile;
-
+  Widget _buildProfileCard(DiscoverProfile profile) {
     return GestureDetector(
       onTap: () => _openProfileDetails(profile),
+
       child: Container(
         height: 600,
         width: double.infinity,
@@ -908,64 +946,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildActionButtons() {
-    final profile = currentProfile;
-
-    existingConversations.containsKey(profile.id);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          // PASS
-          _actionButton(
-            icon: Icons.close_rounded,
-            color: Colors.white,
-            iconColor: Colors.redAccent,
-            size: 56,
-            onTap: isSubmittingAction ? null : _passProfile,
-          ),
-
-          // CHAT
-          _actionButton(
-            icon: Icons.chat_bubble_rounded,
-            color: Colors.white,
-            iconColor: senovaPurple,
-            size: 56,
-            onTap: isSubmittingAction ? null : () => _openProfileChat(profile),
-          ),
-
-          // LIKE
-          _actionButton(
-            icon: Icons.favorite_rounded,
-            color: senovaPurple,
-            iconColor: Colors.white,
-            size: 68,
-            onTap: isSubmittingAction ? null : _likeProfile,
-          ),
-
-          // SUPER LIKE
-          _actionButton(
-            icon: Icons.star_rounded,
-            color: Colors.white,
-            iconColor: const Color(0xFFFFB928),
-            size: 56,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Super Like will be connected when the backend is ready.',
-                  ),
-                ),
-              );
-            },
-          ),
-        ],
       ),
     );
   }
