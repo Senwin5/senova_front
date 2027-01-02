@@ -44,18 +44,36 @@ class ChatUser {
 
     String imageUrl = '';
 
-    if (photos.isNotEmpty && photos.first is Map) {
-      final photo = Map<String, dynamic>.from(photos.first);
-      imageUrl = photo['image']?.toString() ?? '';
+    // GET PRIMARY PHOTO
+    for (final photo in photos) {
+      if (photo is Map && photo['is_primary'] == true) {
+        imageUrl = photo['image']?.toString() ?? '';
+        break;
+      }
     }
 
-    if (imageUrl.startsWith('/')) {
-      imageUrl = '${ApiService.baseUrl}$imageUrl';
+    // IF NO PRIMARY PHOTO, USE FIRST PHOTO
+    if (imageUrl.isEmpty && photos.isNotEmpty) {
+      final firstPhoto = photos.first;
+
+      if (firstPhoto is Map) {
+        imageUrl = firstPhoto['image']?.toString() ?? '';
+      }
+    }
+
+    // HANDLE CLOUDINARY AND RELATIVE IMAGE URLS
+    if (imageUrl.isNotEmpty && !imageUrl.startsWith('http')) {
+      if (imageUrl.startsWith('/')) {
+        imageUrl = '${ApiService.baseUrl}$imageUrl';
+      } else {
+        imageUrl = 'https://res.cloudinary.com/jbbxepjh/$imageUrl';
+      }
     }
 
     final latestMessage = json['last_message'] is Map
         ? Map<String, dynamic>.from(json['last_message'])
         : <String, dynamic>{};
+
     return ChatUser(
       conversationId: json['id']?.toString() ?? '',
       name: profile['display_name']?.toString() ?? 'Unknown',

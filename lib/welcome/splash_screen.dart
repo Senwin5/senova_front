@@ -126,25 +126,6 @@ class _SplashScreenState extends State<SplashScreen>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 24),
-                    const Text(
-                      'SENOVA',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 36,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 4,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Connect. Chat. Call. Earn.',
-                      style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
-                        fontSize: 15,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
                     const SizedBox(height: 65),
                     const SizedBox(
                       width: 25,

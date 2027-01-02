@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:senova_front/services/auth_service.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required String username});
@@ -10,8 +12,14 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   static const Color senovaPurple = Color(0xFF5420A8);
   static const Color senovaDark = Color(0xFF240052);
-  static const Color senovaBackground = Color(0xFFF8F5FC);
 
+  // Change this to your actual admin chat route in main.dart.
+  static const String adminChatRoute = '/chat-admin';
+
+  // SENOVA website.
+  static final Uri supportUri = Uri.parse('https://www.senova.com.ng');
+
+  bool isDarkMode = false;
   bool pushNotifications = true;
   bool emailNotifications = false;
   bool showOnlineStatus = true;
@@ -19,17 +27,117 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool locationEnabled = true;
   bool privateProfile = false;
 
+  Color get backgroundColor =>
+      isDarkMode ? const Color(0xFF121212) : const Color(0xFFF8F5FC);
+
+  Color get cardColor => isDarkMode ? const Color(0xFF1F1F1F) : Colors.white;
+
+  Color get textColor => isDarkMode ? Colors.white : senovaDark;
+
+  Color get subtitleColor => isDarkMode ? Colors.white60 : Colors.grey.shade500;
+
+  Color get iconBackground =>
+      isDarkMode ? const Color(0xFF35234D) : const Color(0xFFF1ECF9);
+
+  // LOGOUT
+  Future<void> _logout() async {
+    try {
+      await AuthService.logout();
+
+      if (!mounted) return;
+
+      Navigator.of(context)
+          .pushNamedAndRemoveUntil('/welcome', (route) => false);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Logout failed: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  // OPEN SUPPORT WEBSITE
+  Future<void> _openSupport() async {
+    try {
+      final launched = await launchUrl(
+        supportUri,
+        mode: LaunchMode.externalApplication,
+      );
+
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open support website.')),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not open support: $e')));
+    }
+  }
+
+  // OPEN ADMIN CHAT
+  void _chatAdmin() {
+    Navigator.pushNamed(context, adminChatRoute);
+  }
+
+  // LOGOUT CONFIRMATION
+  void _showLogoutDialog() {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+          ),
+          title: Text(
+            'Log Out?',
+            style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
+          ),
+          content: Text(
+            'Are you sure you want to log out of your SENOVA account?',
+            style: TextStyle(color: subtitleColor),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(dialogContext);
+                await _logout();
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.red,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Log Out'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: senovaBackground,
+      backgroundColor: backgroundColor,
       appBar: AppBar(
-        backgroundColor: senovaBackground,
+        backgroundColor: backgroundColor,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
+        iconTheme: IconThemeData(color: textColor),
+        title: Text(
           'Settings',
-          style: TextStyle(color: senovaDark, fontWeight: FontWeight.bold),
+          style: TextStyle(color: textColor, fontWeight: FontWeight.bold),
         ),
       ),
       body: SafeArea(
@@ -37,6 +145,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
           children: [
             _buildHeader(),
+
             const SizedBox(height: 25),
 
             _sectionTitle('Account'),
@@ -55,6 +164,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Icons.verified_user_outlined,
                 'Account Verification',
                 'Manage your verification status',
+              ),
+            ]),
+
+            const SizedBox(height: 24),
+
+            _sectionTitle('Appearance'),
+            _settingsGroup([
+              _switchTile(
+                Icons.dark_mode_outlined,
+                'Dark Mode',
+                'Use a darker appearance',
+                isDarkMode,
+                (value) {
+                  setState(() => isDarkMode = value);
+                },
               ),
             ]),
 
@@ -131,22 +255,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _navigationTile(
                 Icons.help_outline_rounded,
                 'Help Centre',
-                'Find answers to common questions',
+                'Visit the SENOVA support website',
+                onTap: _openSupport,
               ),
               _navigationTile(
                 Icons.support_agent_rounded,
                 'Contact Support',
-                'Get help from our support team',
+                'Get help from the SENOVA team',
+                onTap: _openSupport,
+              ),
+              _navigationTile(
+                Icons.chat_bubble_outline_rounded,
+                'Chat with Admin',
+                'Talk directly to our support admin',
+                onTap: _chatAdmin,
               ),
               _navigationTile(
                 Icons.description_outlined,
                 'Terms & Conditions',
                 'Read our terms of service',
+                onTap: _openSupport,
               ),
               _navigationTile(
                 Icons.privacy_tip_outlined,
                 'Privacy Policy',
                 'Learn how we protect your data',
+                onTap: _openSupport,
               ),
             ]),
 
@@ -158,6 +292,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Icons.info_outline_rounded,
                 'About SENOVA',
                 'App information and version',
+                onTap: () {
+                  showAboutDialog(
+                    context: context,
+                    applicationName: 'SENOVA',
+                    applicationVersion: '1.0.0',
+                    applicationLegalese: 'Connect. Chat. Call. Earn.',
+                  );
+                },
               ),
             ]),
 
@@ -173,7 +315,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.red.shade600,
+                  foregroundColor: Colors.red,
                   side: BorderSide(color: Colors.red.shade200),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -187,7 +329,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Center(
               child: Text(
                 'SENOVA v1.0.0',
-                style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
+                style: TextStyle(color: subtitleColor, fontSize: 12),
               ),
             ),
           ],
@@ -237,8 +379,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         title,
-        style: const TextStyle(
-          color: senovaDark,
+        style: TextStyle(
+          color: textColor,
           fontSize: 17,
           fontWeight: FontWeight.bold,
         ),
@@ -248,39 +390,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _settingsGroup(List<Widget> children) {
     return Material(
-      color: Colors.white,
+      color: cardColor,
       borderRadius: BorderRadius.circular(17),
       clipBehavior: Clip.antiAlias,
       child: Column(children: children),
     );
   }
 
-  Widget _navigationTile(IconData icon, String title, String subtitle) {
+  Widget _navigationTile(
+    IconData icon,
+    String title,
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
       leading: _iconContainer(icon),
       title: Text(
         title,
-        style: const TextStyle(
-          color: senovaDark,
+        style: TextStyle(
+          color: textColor,
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+        style: TextStyle(color: subtitleColor, fontSize: 11),
       ),
-      trailing: const Icon(
+      trailing: Icon(
         Icons.arrow_forward_ios_rounded,
         size: 14,
-        color: Colors.grey,
+        color: subtitleColor,
       ),
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$title will be connected soon.')),
-        );
-      },
+      onTap:
+          onTap ??
+          () {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('$title will be connected soon.')),
+            );
+          },
     );
   }
 
@@ -296,15 +445,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
       leading: _iconContainer(icon),
       title: Text(
         title,
-        style: const TextStyle(
-          color: senovaDark,
+        style: TextStyle(
+          color: textColor,
           fontWeight: FontWeight.w600,
           fontSize: 14,
         ),
       ),
       subtitle: Text(
         subtitle,
-        style: TextStyle(color: Colors.grey.shade500, fontSize: 11),
+        style: TextStyle(color: subtitleColor, fontSize: 11),
       ),
       trailing: Switch.adaptive(
         value: value,
@@ -319,53 +468,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       height: 42,
       width: 42,
       decoration: BoxDecoration(
-        color: const Color(0xFFF1ECF9),
+        color: iconBackground,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Icon(icon, color: senovaPurple, size: 21),
-    );
-  }
-
-  void _showLogoutDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Text(
-            'Log Out?',
-            style: TextStyle(color: senovaDark, fontWeight: FontWeight.bold),
-          ),
-          content: const Text(
-            'Are you sure you want to log out of your SENOVA account?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Connect this action to your authentication logout service.',
-                    ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.red.shade600,
-                foregroundColor: Colors.white,
-              ),
-              child: const Text('Log Out'),
-            ),
-          ],
-        );
-      },
+      child: Icon(
+        icon,
+        color: isDarkMode ? const Color(0xFFC69AFF) : senovaPurple,
+        size: 21,
+      ),
     );
   }
 }

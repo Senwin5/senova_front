@@ -469,15 +469,20 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildHeader(),
 
             Expanded(
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
-                child: Column(
-                  children: [
-                    _buildDiscoverHeading(),
-                    const SizedBox(height: 16),
-                    _buildDiscoveryContent(),
-                  ],
+              child: RefreshIndicator(
+                color: senovaPurple,
+                backgroundColor: Colors.white,
+                onRefresh: _loadProfiles,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
+                  child: Column(
+                    children: [
+                      _buildDiscoverHeading(),
+                      const SizedBox(height: 16),
+                      _buildDiscoveryContent(),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -676,6 +681,33 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
+
+          // NOTIFICATIONS BUTTON
+          GestureDetector(
+            onTap: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Notifications coming soon.')),
+              );
+            },
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFFEAE3F3)),
+              ),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                color: senovaPurple,
+                size: 22,
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          // COINS BUTTON
           GestureDetector(
             onTap: _openCoinsStore,
             child: Container(
@@ -726,7 +758,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         Text(
-          isLoadingProfiles ? 'Loading...' : '${profiles.length} people',
+          isLoadingProfiles ? 'Loading...' : '',
           style: const TextStyle(
             color: Colors.black45,
             fontSize: 11,
