@@ -24,6 +24,8 @@ class _HomeScreenState extends State<HomeScreen> {
   int currentIndex = 0;
   int currentCoins = 250;
   int profileIndex = 0;
+  String? lastDisplayedProfileId;
+  int refreshCount = 0;
 
   List<DiscoverProfile> profiles = [];
   // EXISTING CONVERSATIONS, INDEXED BY OTHER USER'S PROFILE ID
@@ -55,32 +57,51 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadProfiles();
   }
 
-  // LOAD PROFILES FROM DJANGO
-  Future<void> _loadProfiles() async {
+  Future<void> _loadProfiles({bool rotate = false}) async {
     setState(() {
       isLoadingProfiles = true;
       discoveryError = null;
     });
 
     try {
+      debugPrint('SENOVA: Loading profiles from Django...');
+
       final data = await DiscoveryService.getProfiles();
 
       if (!mounted) return;
 
-      setState(() {
-        profiles = data
-            .map((json) => DiscoverProfile.fromJson(json))
-            .where((profile) => profile.id.isNotEmpty)
-            .toList();
+      final newProfiles = data
+          .map((json) => DiscoverProfile.fromJson(json))
+          .where((profile) => profile.id.isNotEmpty)
+          .toList();
 
-        profileIndex = 0;
+      debugPrint('SENOVA: Profiles received: ${newProfiles.length}');
+
+      int newIndex = 0;
+
+      if (newProfiles.isNotEmpty) {
+        if (rotate) {
+          refreshCount++;
+          newIndex = refreshCount % newProfiles.length;
+        } else {
+          refreshCount = 0;
+        }
+      }
+
+      setState(() {
+        profiles = newProfiles;
+        profileIndex = newIndex;
         isLoadingProfiles = false;
-        discoveryError = null;
+        discoveryError = newProfiles.isEmpty
+            ? 'No users available right now.'
+            : null;
       });
 
-      // LOAD EXISTING CONVERSATIONS
       await _loadExistingConversations();
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('SENOVA DISCOVERY ERROR: $e');
+      debugPrint('$stackTrace');
+
       if (!mounted) return;
 
       setState(() {
@@ -371,6 +392,52 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
 
                 const SizedBox(height: 22),
+                // USER PHOTO GALLERY
+                if (profile.images.isNotEmpty) ...[
+                  const Text(
+                    'Photos',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                      color: senovaDark,
+                    ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  SizedBox(
+                    height: 230,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: profile.images.length,
+                      separatorBuilder: (_, _) => const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        return ClipRRect(
+                          borderRadius: BorderRadius.circular(18),
+                          child: Image.network(
+                            profile.images[index],
+                            width: 175,
+                            height: 230,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) {
+                              return Container(
+                                width: 175,
+                                color: const Color(0xFFF0E8FA),
+                                child: const Icon(
+                                  Icons.broken_image_rounded,
+                                  color: senovaPurple,
+                                  size: 40,
+                                ),
+                              );
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+
+                  const SizedBox(height: 22),
+                ],
 
                 const Text(
                   'About me',
@@ -472,7 +539,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: RefreshIndicator(
                 color: senovaPurple,
                 backgroundColor: Colors.white,
-                onRefresh: _loadProfiles,
+                onRefresh: () => _loadProfiles(rotate: true),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
@@ -493,114 +560,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   // DISCOVERY LOADING, ERROR, EMPTY AND PROFILE STATES
+
   Widget _buildDiscoveryContent() {
-    if (isLoadingProfiles) {
-      return const SizedBox(
-        height: 350,
-        child: Center(child: CircularProgressIndicator(color: senovaPurple)),
-      );
+    if (isLoadingProfiles && profiles.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
     }
 
-    if (discoveryError != null) {
-      return Container(
-        height: 350,
-        width: double.infinity,
-        padding: const EdgeInsets.all(25),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.cloud_off_rounded, color: senovaPurple, size: 55),
-            const SizedBox(height: 15),
-            const Text(
-              'Unable to load profiles',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: senovaDark,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              discoveryError!,
-              textAlign: TextAlign.center,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.black54, fontSize: 12),
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton.icon(
-              onPressed: _loadProfiles,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: senovaPurple,
-                foregroundColor: Colors.white,
-              ),
-            ),
-          ],
-        ),
-      );
+    if (discoveryError != null && profiles.isEmpty) {
+      return Center(child: Text(discoveryError!));
     }
 
     if (profiles.isEmpty) {
-      return Container(
-        height: 350,
-        width: double.infinity,
-        padding: const EdgeInsets.all(25),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(25),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(
-              Icons.people_outline_rounded,
-              color: senovaPurple,
-              size: 60,
-            ),
-            const SizedBox(height: 15),
-            const Text(
-              'No profiles available right now',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: senovaDark,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Check back later for new people to discover.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: Colors.black54, fontSize: 12),
-            ),
-            const SizedBox(height: 20),
-            OutlinedButton.icon(
-              onPressed: _loadProfiles,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Refresh'),
-              style: OutlinedButton.styleFrom(foregroundColor: senovaPurple),
-            ),
-          ],
-        ),
-      );
+      return const Center(child: Text('No users available right now.'));
     }
 
     return Column(
-      children: [
-        for (int index = 0; index < profiles.length; index++) ...[
-          _buildProfileCard(profiles[index]),
-          const SizedBox(height: 12),
-          _buildProfileActionButtons(profiles[index]),
-          const SizedBox(height: 25),
-        ],
-      ],
+      children: profiles.map((profile) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Column(
+            children: [
+              _buildProfileCard(profile),
+              const SizedBox(height: 12),
+              _buildProfileActionButtons(profile),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -632,7 +618,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
           // CHAT
           _actionButton(
-            icon: Icons.chat_bubble_rounded,
+            icon: Icons.chat_rounded,
             color: Colors.white,
             iconColor: senovaPurple,
             size: 56,
@@ -644,23 +630,8 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icons.favorite_rounded,
             color: senovaPurple,
             iconColor: Colors.white,
-            size: 68,
+            size: 53,
             onTap: isSubmittingAction ? null : () => _likeProfile(profile),
-          ),
-
-          // SUPER LIKE
-          _actionButton(
-            icon: Icons.star_rounded,
-            color: Colors.white,
-            iconColor: const Color(0xFFFFB928),
-            size: 56,
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Super Like is not connected yet.'),
-                ),
-              );
-            },
           ),
         ],
       ),
@@ -1024,6 +995,7 @@ class DiscoverProfile {
   final String occupation;
   final String bio;
   final String image;
+  final List<String> images;
   final bool verified;
   bool iLiked;
   final List<String> interests;
@@ -1036,6 +1008,7 @@ class DiscoverProfile {
     required this.distance,
     required this.occupation,
     required this.bio,
+    required this.images,
     required this.image,
     required this.verified,
     required this.iLiked,
@@ -1045,29 +1018,41 @@ class DiscoverProfile {
   factory DiscoverProfile.fromJson(Map<String, dynamic> json) {
     final photos = json['photos'] is List ? json['photos'] as List : [];
 
-    String imageUrl = '';
+    String fixImageUrl(dynamic value) {
+      String url = value?.toString() ?? '';
 
-    // GET PRIMARY PHOTO
+      if (url.isNotEmpty && !url.startsWith('http')) {
+        url = 'https://res.cloudinary.com/jbbxepjh/$url';
+      }
+
+      return url;
+    }
+
+    // COLLECT ALL UPLOADED PHOTOS
+    final List<String> images = [];
+
+    // ADD PRIMARY PHOTO FIRST
     for (final photo in photos) {
       if (photo is Map && photo['is_primary'] == true) {
-        imageUrl = photo['image']?.toString() ?? '';
+        final url = fixImageUrl(photo['image']);
+        if (url.isNotEmpty) images.add(url);
         break;
       }
     }
 
-    // IF NO PRIMARY PHOTO, USE FIRST PHOTO
-    if (imageUrl.isEmpty && photos.isNotEmpty) {
-      final firstPhoto = photos.first;
+    // ADD OTHER UPLOADED PHOTOS
+    for (final photo in photos) {
+      if (photo is Map) {
+        final url = fixImageUrl(photo['image']);
 
-      if (firstPhoto is Map) {
-        imageUrl = firstPhoto['image']?.toString() ?? '';
+        if (url.isNotEmpty && !images.contains(url)) {
+          images.add(url);
+        }
       }
     }
 
-    // FIX CLOUDINARY IMAGE URL
-    if (imageUrl.isNotEmpty && !imageUrl.startsWith('http')) {
-      imageUrl = 'https://res.cloudinary.com/jbbxepjh/$imageUrl';
-    }
+    // MAIN PROFILE IMAGE
+    final imageUrl = images.isNotEmpty ? images.first : '';
 
     final rawInterests = json['interests'] is List
         ? json['interests'] as List
@@ -1096,6 +1081,7 @@ class DiscoverProfile {
       occupation: json['occupation']?.toString() ?? '',
       bio: json['bio']?.toString() ?? '',
       image: imageUrl,
+      images: images,
       verified: json['is_verified'] == true,
       iLiked: json['i_liked'] == true,
       interests: interests,
