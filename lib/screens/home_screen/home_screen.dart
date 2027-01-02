@@ -1,6 +1,9 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+
+import 'dart:math';
+
 import 'package:senova_front/screens/chat/individual_chat_screen.dart';
 import 'package:senova_front/screens/coins/coins_store_screen.dart';
 import 'package:senova_front/services/api_service.dart';
@@ -55,6 +58,12 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadProfiles();
+  }
+
+  void _shuffleProfiles() {
+    setState(() {
+      profiles.shuffle(Random());
+    });
   }
 
   Future<void> _loadProfiles({bool rotate = false}) async {
@@ -539,7 +548,9 @@ class _HomeScreenState extends State<HomeScreen> {
               child: RefreshIndicator(
                 color: senovaPurple,
                 backgroundColor: Colors.white,
-                onRefresh: () => _loadProfiles(rotate: true),
+                onRefresh: () async {
+                  _shuffleProfiles();
+                },
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(18, 12, 18, 20),
